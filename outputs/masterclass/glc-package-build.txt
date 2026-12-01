@@ -1,10 +1,15 @@
 Command: Rscript --vanilla scripts/prepare_masterclass_glc.R
 Repository: tscnlab/melidos-iztech-glc-dataset
-Commit: abc456bdb418e6250b9c973813a190dc062c6e76
+Commit: fdca8d6075f44177f09cbf11e5b2f6d7426d67f5
+glcdp source revision: 3f5e84d979e4e6184014d30397bb03ea32dea499
 Dataset: MELIDOS_IZTECH_S011
 Archive: /Users/zauner/Documents/Arbeit/12-TUM/LightLogR/LightLogR_webinar/data/masterclass/melidos-iztech-teaching.zip
-MD5: 96e21bacabb0f25ff29ca4442211c998
-Metadata and schemas are unchanged; complete chest-light, sleep-diary, and wear-log files are included.
+MD5: ee698ac7243f6de7299e12501111f120
+Browser snapshot: /Users/zauner/Documents/Arbeit/12-TUM/LightLogR/LightLogR_webinar/data/masterclass/melidos-iztech-s011-browser.rds
+Snapshot MD5: 6e3feb19e74038b91844ea3e70457373
+Metadata and schemas are retained unchanged from the selected revision; complete chest-light, sleep-diary, and wear-log files are included.
+Preserved SHA-256: data/files/longitudinal-reports/IZTECH_S011_sleepdiaries.csv 2d5aca5a11130629c6cdf12b7fc5024e5e7cf56fc9fadb8e395338d08b553a40; data/files/longitudinal-reports/IZTECH_S011_wearlog.csv bc0868f845bc7d953cfd38d4f79e8ccfdc4c59b57e2d62a6917bc9bd8bccd9b7; data/files/sensor/IZTECH_S011_light_chest.csv 61f6bc2e10f516d6e22f8b21e77972a0aece2521dd7015bf718d99668060e4ef; LICENSE 7e7170e3cebf88a9f60c7b8421418323c09304da1af4d5e90f4da1dc1c8a2661; README.md b09bdb4d6df67e3d4582248692973ff49f6a399d88c81ea89325e8d32e5fd38a; CITATION.cff bbe8a626befde51f9b357617ea3dd95eba62e5bd5588d527df57df97c150ca31
+Browser snapshot was exported with glcdp >= 1.2.0 from the selected files in this archive.
 # A tibble: 18 × 6
    path                                                        
    <chr>                                                       
@@ -15,37 +20,37 @@ Metadata and schemas are unchanged; complete chest-light, sleep-diary, and wear-
  5 data/datasets.json                                          
  6 data/devices.json                                           
  7 data/device_datasheets.json                                 
- 8 schemas/3.0.2/glc-dp-profile.json                           
+ 8 schemas/3.2.0/glc-dp-profile.json                           
  9 json-entity-resource.json                                   
-10 schemas/3.0.2/study.schema.json                             
-11 schemas/3.0.2/participants.schema.json                      
-12 schemas/3.0.2/participant_characteristics.schema.json       
-13 schemas/3.0.2/dataset.schema.json                           
-14 schemas/3.0.2/device.schema.json                            
-15 schemas/3.0.2/device_datasheet.schema.json                  
+10 schemas/3.2.0/study.schema.json                             
+11 schemas/3.2.0/participants.schema.json                      
+12 schemas/3.2.0/participant_characteristics.schema.json       
+13 schemas/3.2.0/dataset.schema.json                           
+14 schemas/3.2.0/device.schema.json                            
+15 schemas/3.2.0/device_datasheet.schema.json                  
 16 data/files/longitudinal-reports/IZTECH_S011_sleepdiaries.csv
 17 data/files/longitudinal-reports/IZTECH_S011_wearlog.csv     
 18 data/files/sensor/IZTECH_S011_light_chest.csv               
    destination                                                                  
    <chr>                                                                        
- 1 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/Rtmp8beX9l/mastercl…
- 2 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/Rtmp8beX9l/mastercl…
- 3 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/Rtmp8beX9l/mastercl…
- 4 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/Rtmp8beX9l/mastercl…
- 5 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/Rtmp8beX9l/mastercl…
- 6 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/Rtmp8beX9l/mastercl…
- 7 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/Rtmp8beX9l/mastercl…
- 8 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/Rtmp8beX9l/mastercl…
- 9 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/Rtmp8beX9l/mastercl…
-10 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/Rtmp8beX9l/mastercl…
-11 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/Rtmp8beX9l/mastercl…
-12 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/Rtmp8beX9l/mastercl…
-13 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/Rtmp8beX9l/mastercl…
-14 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/Rtmp8beX9l/mastercl…
-15 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/Rtmp8beX9l/mastercl…
-16 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/Rtmp8beX9l/mastercl…
-17 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/Rtmp8beX9l/mastercl…
-18 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/Rtmp8beX9l/mastercl…
+ 1 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/RtmpOGNCmt/mastercl…
+ 2 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/RtmpOGNCmt/mastercl…
+ 3 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/RtmpOGNCmt/mastercl…
+ 4 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/RtmpOGNCmt/mastercl…
+ 5 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/RtmpOGNCmt/mastercl…
+ 6 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/RtmpOGNCmt/mastercl…
+ 7 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/RtmpOGNCmt/mastercl…
+ 8 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/RtmpOGNCmt/mastercl…
+ 9 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/RtmpOGNCmt/mastercl…
+10 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/RtmpOGNCmt/mastercl…
+11 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/RtmpOGNCmt/mastercl…
+12 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/RtmpOGNCmt/mastercl…
+13 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/RtmpOGNCmt/mastercl…
+14 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/RtmpOGNCmt/mastercl…
+15 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/RtmpOGNCmt/mastercl…
+16 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/RtmpOGNCmt/mastercl…
+17 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/RtmpOGNCmt/mastercl…
+18 /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/RtmpOGNCmt/mastercl…
    storage    bytes
    <chr>      <dbl>
  1 git         1584
@@ -55,34 +60,34 @@ Metadata and schemas are unchanged; complete chest-light, sleep-diary, and wear-
  5 git      3889952
  6 git         8355
  7 git         9131
- 8 git        11438
+ 8 git        11501
  9 git          765
-10 git         6498
-11 git         1079
-12 git         1457
-13 git        46572
-14 git         3952
-15 git        13062
+10 git         9818
+11 git         1091
+12 git         1469
+13 git        48868
+14 git         4411
+15 git        13178
 16 git         1484
 17 git          900
 18 git     11074633
    sha256                                                           lfs_oid
    <chr>                                                            <chr>  
- 1 510d088be4ecf312c2e6415d66238573db9b9961103f66e153af2bdad289b8d3 <NA>   
- 2 0ce9053a9995ea55b5cda5c88b2cbca6be567e2a1e8ff406599790070c42a78c <NA>   
+ 1 c3dd177fb0217b7f3c36244d9a9f140855007255532109f3be005d1acce7c3ef <NA>   
+ 2 e1cf0b88b065e576c762c3bd39c7918f9c209bd9a3aef35e549130a9b8eca1b4 <NA>   
  3 70454866300faec3f8034595ad96c817b534255708d83ef4c5fe60f8d3bec35a <NA>   
  4 c018f6aff2db386567d6048a903cef7caac390373979be9289766afb385a1714 <NA>   
- 5 00f1d9ee457ff9b3e7c4837a8a0c63bab25622312ada3b0ede995df4ff716a30 <NA>   
- 6 8798c9e3f81cbc4cc9ef5a011cd7059e9aa6a490743ee4b5f8ac5bc6d41b0858 <NA>   
- 7 e4a6b0674815dc45050f81c809402d96eb2cf25bde115452bd22ad96e9600d28 <NA>   
- 8 4b6bf0557575c7a2d8622b01c1d1eacba11b1419e2ffac2fac8c41330efd79de <NA>   
+ 5 472ee247efea4f869ee01f0729b413242600e0defbb03a112300906fcd4dce37 <NA>   
+ 6 9e9194d37a56442b316d938f6d8414f82464c3223199fb705052f00a037bfb34 <NA>   
+ 7 0c705bbbc9da67b4c5689bdac8950b6467c20a212921eaeee08f27f84b5fcddc <NA>   
+ 8 1b549b3c7fa63cec88ec6845d5c7b66546c23d7a6955babd49818acfd03d1311 <NA>   
  9 c89c1023c5a9d62cbf15ee762ad94ab18aa72df984080947f6816265e1e783ba <NA>   
-10 f1e7196b1458de5ba7678423fa97da8a08d62d6bad3c7caecfc093faa78efe06 <NA>   
-11 e7192bd483a4e2e9ce4fb1a0bedad551335cda287e389da333132509a7e318a6 <NA>   
-12 2535117d5c9daef19194242404c0e727b3e0927affa54872f88568ebee995b1f <NA>   
-13 7c17e4df6495bcb0fb020e7494889c3f234f9e305b8b73a0db0b37711fd6f854 <NA>   
-14 ea149188482c5b2d3c2595227b459764b82db6102539cd5e9d8865ea154f7bfa <NA>   
-15 44d54895d43683a778fb4d94e0e7339618fe5b5e5c415f77847b02a4739e55b2 <NA>   
+10 8bda0f6b2ae065721797b0082385224788561aa5a0e438f045dc15ab1e2c93e0 <NA>   
+11 780e9fa9b096e1139df1a08114c7c7e7a12cf954292b0dc2d129462a2d0df302 <NA>   
+12 5430d8006efc6c45dfc17c5745fb2d934508c663f1684a1a34dfeebb43413e54 <NA>   
+13 8642a0fc43b85a5ad497042ced36c60fdbacf0f219fdce96d85790987695cd05 <NA>   
+14 4122efa560aa8a97e1a11a4d042618c8650e8ae8b955300f16ba867911b7540d <NA>   
+15 a515fbdeddc60928f59d67d419bb3e861679297ac26f1484354847ced8bc96c2 <NA>   
 16 2d5aca5a11130629c6cdf12b7fc5024e5e7cf56fc9fadb8e395338d08b553a40 <NA>   
 17 bc0868f845bc7d953cfd38d4f79e8ccfdc4c59b57e2d62a6917bc9bd8bccd9b7 <NA>   
 18 61f6bc2e10f516d6e22f8b21e77972a0aece2521dd7015bf718d99668060e4ef <NA>   
@@ -105,12 +110,14 @@ attached base packages:
 [1] stats     graphics  grDevices utils     datasets  methods   base     
 
 other attached packages:
-[1] glcdp_1.1.0
+[1] glcdp_1.2.0
 
 loaded via a namespace (and not attached):
- [1] digest_0.6.39    utf8_1.2.6       R6_2.6.1         tidyselect_1.2.1
- [5] magrittr_2.0.5   glue_1.8.1       tibble_3.3.1     pkgconfig_2.0.3 
- [9] generics_0.1.4   dplyr_1.2.1      lifecycle_1.0.5  cli_3.6.6       
-[13] vctrs_0.7.3      compiler_4.6.1   tools_4.6.1      curl_7.1.0      
-[17] pillar_1.11.1    httr2_1.3.0      otel_0.2.0       rlang_1.3.0     
-[21] jsonlite_2.0.0  
+ [1] crayon_1.5.3     vctrs_0.7.3      cli_3.6.6        rlang_1.3.0     
+ [5] otel_0.2.0       generics_0.1.4   jsonlite_2.0.0   glue_1.8.1      
+ [9] bit_4.6.0        hms_1.1.3        tibble_3.3.1     tzdb_0.5.0      
+[13] lifecycle_1.0.5  httr2_1.3.0      compiler_4.6.1   dplyr_1.2.1     
+[17] timechange_0.3.0 pkgconfig_2.0.3  digest_0.6.39    R6_2.6.1        
+[21] readr_2.2.0      tidyselect_1.2.1 utf8_1.2.6       parallel_4.6.1  
+[25] vroom_1.7.1      pillar_1.11.1    curl_7.1.0       magrittr_2.0.5  
+[29] withr_3.0.2      tools_4.6.1      bit64_4.8.2      lubridate_1.9.4 

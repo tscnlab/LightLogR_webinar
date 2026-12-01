@@ -14,15 +14,17 @@ format:
     link-external-newwindow: true
     webr:
       engine-url: https://webr.r-wasm.org/v0.6.0/
-      packages: [LightLogR, dplyr, tidyr, ggplot2, glcdp, gt]
+      packages: [LightLogR, dplyr, tidyr, ggplot2, gt]
       repos: [https://tscnlab.r-universe.dev]
-      resources: [data/masterclass/melidos-iztech-teaching.zip]
+      resources: [data/masterclass/melidos-iztech-s011-browser.rds]
 engine: knitr
 page-layout: full
 page-navigation: false
 resources:
   - assets/masterclass
   - scripts/sleep-europe-masterclass.R
+  - sleep-europe-masterclass-glcdp-local.qmd
+  - data/masterclass/melidos-iztech-s011-browser.rds
   - data/masterclass/melidos-iztech-teaching.zip
 execute:
   echo: true
@@ -59,7 +61,7 @@ execute:
 Make the decisions visible. Run the analysis. Keep the context with the data.
 :::
 
-One page to present, experiment, and revisit. We will import a wearable recording with **LightLogR**, make a defensible summary, and combine light and sleep-diary data from a **Global Light Commons** package with **glcdp**.
+One page to present, experiment, and revisit. We will import a wearable recording with **LightLogR**, make a defensible summary, and combine light and sleep-diary data from a **Global Light Commons** package. A verified browser snapshot keeps the lesson live while **glcdp 1.2.0** reaches the WebR package channel.
 
 [Start the workshop ↓](#reproducibility){.mc-primary-link}
 [Download the R script](scripts/sleep-europe-masterclass.R){.mc-secondary-link download="sleep-europe-masterclass.R"}
@@ -163,13 +165,12 @@ library(LightLogR)
 library(dplyr)
 library(tidyr)
 library(ggplot2)
-library(glcdp)
 library(gt)
 
 R.version.string
 data.frame(
-  package = c("LightLogR", "glcdp", "dplyr", "tidyr", "ggplot2", "gt"),
-  version = sapply(c("LightLogR", "glcdp", "dplyr", "tidyr", "ggplot2", "gt"),
+  package = c("LightLogR", "dplyr", "tidyr", "ggplot2", "gt"),
+  version = sapply(c("LightLogR", "dplyr", "tidyr", "ggplot2", "gt"),
                    function(x) as.character(packageVersion(x)))
 )
 ```
@@ -177,7 +178,7 @@ data.frame(
 :::
 
 <details class="mc-notes"><summary>If a cell does not run</summary>
-Let the package-loading indicator finish. If an object is missing, rerun the preceding cells in order. If startup fails, reload the page and start from Cell 1. The saved example outputs below remain available for following the discussion. For local R, download the script and the teaching ZIP into the same directory, install the packages listed in Cell 1, and run the script from that directory. Keep <code>sessionInfo()</code> with your results.
+Let the package-loading indicator finish. If an object is missing, rerun the preceding cells in order. If startup fails, reload the page and start from Cell 1. The saved example outputs below remain available for following the discussion. For local R, download the script and browser snapshot into the same directory, install the packages listed in Cell 1, and run the script from that directory. The separate glcdp companion uses the complete teaching ZIP. Keep <code>sessionInfo()</code> with your results.
 </details>
 :::
 
@@ -604,34 +605,36 @@ The hosted app may take a moment to start. Use the new-tab link if the embedded 
 ::: {.mc-explain}
 We switch to the openly available **MeLiDos IZTECH** package. This is a second dataset, separate from the LightLogR sample above.
 
-The repository identifies the package. The commit identifies its exact revision. We use a **teaching download of that existing package**, containing the unchanged metadata, schemas, and complete chest-light, sleep-diary, and wear-log files for one participant. Its download manifest records the source and revision.
+The repository identifies the package. The commit identifies its exact revision. We use a **teaching download of that existing package**, containing metadata, schemas, and complete chest-light, sleep-diary, and wear-log files for one participant. Its download manifest records the source and revision.
 
-`glc_open()` opens this downloaded package inside the browser. For discovery, `glc_packages()` lists the online registry; `glc_open(repository)` normally resolves the latest passing revision. The teaching copy avoids each attendee making separate registry requests.
+The browser reads a compact export produced from that package with `glcdp 1.2.0`. It carries the selected data, metadata inventory, schema, revision, and software version. This keeps the live lesson runnable while the browser package channel still serves a `glcdp` version that cannot open schema 3.2.0. The complete package and a local `glcdp` workflow remain available for download.
 
 ::: {.mc-task}
 **Check the output:** Which schema version is declared? Does the manifest's commit match the one we selected?
 :::
 :::
 ::: {.mc-lab}
-[CELL 8 · REPOSITORY + IMMUTABLE REVISION]{.mc-cell-label}
+[CELL 8 · PINNED REVISION + VERIFIED BROWSER EXPORT]{.mc-cell-label}
 
 ```{webr}
 #| label: mc-glc-open
 #| timelimit: 90
 repository <- "tscnlab/melidos-iztech-glc-dataset"
-revision <- "abc456bdb418e6250b9c973813a190dc062c6e76"
+revision <- "fdca8d6075f44177f09cbf11e5b2f6d7426d67f5"
 
-archive <- "data/masterclass/melidos-iztech-teaching.zip"
-if (!file.exists(archive)) archive <- "melidos-iztech-teaching.zip"
-package_dir <- file.path(tempdir(), "masterclass-glc")
-unzip(archive, exdir = package_dir)
-package <- glc_open(package_dir)
-stopifnot(package$commit == revision)
-package
-package$commit
+snapshot_file <- "data/masterclass/melidos-iztech-s011-browser.rds"
+if (!file.exists(snapshot_file)) snapshot_file <- "melidos-iztech-s011-browser.rds"
+glc_snapshot <- readRDS(snapshot_file)
 
-glc_datasets(package) |>
-  select(dataset_id, timezone, file_group_count) |>
+stopifnot(
+  glc_snapshot$provenance$repository == repository,
+  glc_snapshot$provenance$revision == revision,
+  glc_snapshot$provenance$schema == "3.2.0"
+)
+glc_snapshot$provenance
+
+glc_snapshot$file_groups |>
+  distinct(dataset_id, timezone) |>
   head(5)
 ```
 :::
@@ -644,9 +647,9 @@ glc_datasets(package) |>
 cat(readLines("assets/masterclass/example-glc-open.txt"), sep = "\n")
 ```
 
-This output was saved from the teaching download. Its “Registry revision: verified” status comes from the download manifest; opening the local copy does not query the registry again. The full metadata inventory is retained, but only the selected participant's chest-light, sleep-diary, and wear-log files are included. `glc_files(package)` distinguishes locally available files from the other referenced recordings.
+This output was saved from the verified browser export. Its “Registry revision: verified” status comes from the download manifest; reading the local export does not query the registry again. The full teaching ZIP retains the package metadata, schemas, licence, citation record, README, and the three selected participant files.
 
-In a local R session with internet access, open the original remote package directly with `glc_open(repository, ref = revision)`. The browser example uses the downloaded copy because the direct HTTP transport is not reliable in every browser environment.
+In local R, use [`glc_open()` and `glc_read()` with the complete package](sleep-europe-masterclass-glcdp-local.qmd){target="_blank" rel="noopener noreferrer"}. With internet access, `glc_open(repository, ref = revision)` opens the pinned source directly. The browser export is a compatibility layer for the live exercise, not a replacement for the package workflow.
 
 </details>
 :::
@@ -667,7 +670,7 @@ Participant **IZTECH_S011** has eight consecutive sleep-diary entries, no report
 The variable inventory identifies `MEDI` as melanopic EDI in `lx`. This is why a package is more useful than guessing from a filename.
 
 ::: {.mc-task}
-**Explore:** Remove `primary = TRUE` from `glc_variables()` to see the full variable inventory. Which extra fields describe the recording and its context?
+**Explore:** Remove `filter(primary)` from the second table. Which extra fields describe the diary, wear log, and recording?
 :::
 :::
 ::: {.mc-lab}
@@ -679,12 +682,16 @@ The variable inventory identifies `MEDI` as melanopic EDI in `lx`. This is why a
 dataset_id <- "MELIDOS_IZTECH_S011"
 stream_id <- "MELIDOS_IZTECH_S011:17"
 
-glc_files(package, dataset_id = dataset_id, file_group = stream_id) |>
+glc_snapshot$file_groups |>
+  as_tibble() |>
+  filter(dataset_id == .env$dataset_id, file_group_id == stream_id) |>
   select(file_group_id, device_location, timezone, data_state,
          temporal_value, temporal_unit) |>
   print(width = Inf)
 
-glc_variables(package, file_group = stream_id, primary = TRUE) |>
+glc_snapshot$variables |>
+  as_tibble() |>
+  filter(file_group_id == stream_id, primary) |>
   select(name, label, unit, term)
 ```
 :::
@@ -696,20 +703,15 @@ glc_variables(package, file_group = stream_id, primary = TRUE) |>
 
 ## Load the light data
 
-`glc_read()` uses the declared structure to parse a selected file. `glc_collect()` returns a table using LightLogR conventions. We now read the **complete selected chest-light stream** so it can support sleep–wake analysis. A partial-package notice is expected because we downloaded only three selected files.
+In local R, `glc_read()` uses the declared structure to parse a selected file and `glc_collect()` returns a table using LightLogR conventions. The browser export already contains that result. We now load the **complete selected chest-light stream** so it can support sleep–wake analysis.
 
 [CELL 10 · READ → COLLECT → INSPECT]{.mc-cell-label}
 
 ```{webr}
 #| label: mc-glc-read
 #| timelimit: 90
-light_collection <- glc_read(
-  package, dataset_id = dataset_id, file_group = stream_id,
-  variables = "MEDI"
-)
-glc_light <- glc_collect(light_collection) |>
-  ungroup() |>
-  transmute(Id = participant_Id, Datetime, MEDI) |>
+glc_light <- glc_snapshot$light |>
+  as_tibble() |>
   group_by(Id) |>
   arrange(Id, Datetime)
 
@@ -730,14 +732,14 @@ glc_light |> filter(!is.na(MEDI)) |> head(6)
 
 <details class="mc-notes"><summary>Transfer size, provenance, and saved preview</summary>
 
-The teaching ZIP is about 1.8 MB; it contains the complete selected light CSV (about 11.1 MB uncompressed), the small sleep-diary and wear-log CSVs, package metadata, schemas, and the provenance manifest. It is downloaded with the page's R resources. No measurement rows or metadata values were changed for this copy. For a quick inspection of another file, `n_max` limits rows parsed, not download size.
+The teaching ZIP is about 1.8 MB; it contains the complete selected light CSV (about 11.1 MB uncompressed), the small sleep-diary and wear-log CSVs, package metadata, schemas, and provenance files. The browser receives a separate 138 kB export containing only the selected tables and metadata inventory. Both were produced from the same pinned revision, and the verification script compares them.
 
 ```{r}
 #| echo: false
 cat(readLines("assets/masterclass/example-glc-read.txt"), sep = "\n")
 ```
 
-[Inspect the pinned source package](https://github.com/tscnlab/melidos-iztech-glc-dataset/tree/abc456bdb418e6250b9c973813a190dc062c6e76){target="_blank" rel="noopener noreferrer"} · [Import documentation](https://tscnlab.github.io/glc-dp-r/reference/glc_read.html){target="_blank" rel="noopener noreferrer"}
+[Inspect the pinned source package](https://github.com/tscnlab/melidos-iztech-glc-dataset/tree/fdca8d6075f44177f09cbf11e5b2f6d7426d67f5){target="_blank" rel="noopener noreferrer"} · [Import documentation](https://tscnlab.github.io/glc-dp-r/reference/glc_read.html){target="_blank" rel="noopener noreferrer"}
 
 </details>
 :::
@@ -751,7 +753,7 @@ cat(readLines("assets/masterclass/example-glc-read.txt"), sep = "\n")
 ::: {.mc-explain}
 The same package contains a morning sleep diary. We read reported **preparation for sleep** (`sleepprep`) and **final awakening** (`wake`), using the participant identifier as `Id`.
 
-These fields are text in the source file, so we explicitly parse them in **Europe/Istanbul**, the time zone declared for both the diary and light stream.
+These custom diary fields remain character strings after `glc_read()`. We explicitly parse them in **Europe/Istanbul**, the time zone declared for both the diary and light stream.
 
 ::: {.mc-task}
 **Read the diary:** Does `sleepprep` fall before or after midnight? Is preparation for sleep the same event as falling asleep?
@@ -769,16 +771,13 @@ The interval from `sleepprep` to final awakening is a **sleep opportunity**, whi
 ```{webr}
 #| label: mc-sleep-diary
 #| timelimit: 90
-diary <- glc_read(
-  package, dataset_id = dataset_id,
-  file_group = "MELIDOS_IZTECH_S011:14",
-  variables = c("sleepprep", "wake")
-) |>
-  glc_collect() |>
-  ungroup() |>
-  transmute(Id = participant_Id,
-    sleepprep = as.POSIXct(sleepprep, tz = "Europe/Istanbul"),
-    wake = as.POSIXct(wake, tz = "Europe/Istanbul"),
+diary <- glc_snapshot$diary |>
+  as_tibble() |>
+  transmute(Id,
+    sleepprep = as.POSIXct(
+      sleepprep, format = "%Y-%m-%d %H:%M:%S", tz = "Europe/Istanbul"),
+    wake = as.POSIXct(
+      wake, format = "%Y-%m-%d %H:%M:%S", tz = "Europe/Istanbul"),
     Date = as.Date(wake, tz = "Europe/Istanbul")) |>
   arrange(Id, wake)
 
@@ -843,14 +842,14 @@ cycles |> head(4)
 #| timelimit: 90
 #| fig-width: 14
 #| fig-height: 4.5
-wear <- glc_read(package, dataset_id = dataset_id,
-  file_group = "MELIDOS_IZTECH_S011:15",
-  variables = c("start", "end", "state")) |>
-  glc_collect() |>
-  ungroup() |>
-  transmute(Id = participant_Id,
-    start = as.POSIXct(start, tz = "Europe/Istanbul"),
-    end = as.POSIXct(end, tz = "Europe/Istanbul"), wear_state = state)
+wear <- glc_snapshot$wear |>
+  as_tibble() |>
+  transmute(Id,
+    start = as.POSIXct(
+      start, format = "%Y-%m-%d %H:%M:%S", tz = "Europe/Istanbul"),
+    end = as.POSIXct(
+      end, format = "%Y-%m-%d %H:%M:%S", tz = "Europe/Istanbul"),
+    wear_state = state)
 
 cycle_light <- glc_light |>
   group_by(Id) |>
@@ -1014,17 +1013,18 @@ The script download below contains the original workshop code.
 
 [Download the complete workshop script](scripts/sleep-europe-masterclass.R){.mc-primary-link download="sleep-europe-masterclass.R"}
 [Download the teaching package](data/masterclass/melidos-iztech-teaching.zip){.mc-secondary-link download="melidos-iztech-teaching.zip"}
+<a href="https://raw.githubusercontent.com/tscnlab/LightLogR_webinar/main/sleep-europe-masterclass-glcdp-local.qmd" class="mc-secondary-link" download="sleep-europe-masterclass-glcdp-local.qmd">Download the local <code>glcdp</code> companion source</a>
 [Continue with the beginner course](beginner-live.qmd){.mc-secondary-link target="_blank" rel="noopener noreferrer"}
 
 <details class="mc-notes"><summary>Sources, software, and next steps</summary>
 
 - [LightLogR reference and tutorials](https://tscnlab.github.io/LightLogR/){target="_blank" rel="noopener noreferrer"}: import, gap handling, visualization, and exposure metrics. The first example uses the bundled ActLumus export named in Cell 2.
 - [glcdp reference and tutorials](https://tscnlab.github.io/glc-dp-r/){target="_blank" rel="noopener noreferrer"}: opening and inspecting packages and importing declared data.
-- [MeLiDos IZTECH source package at the teaching revision](https://github.com/tscnlab/melidos-iztech-glc-dataset/tree/abc456bdb418e6250b9c973813a190dc062c6e76){target="_blank" rel="noopener noreferrer"}: dataset, study, device, protocol, and data provenance.
-- Didikoglu, A., Akgun, S. G., Aydin, S. N., Kayar, Z., Zauner, J., & Spitschan, M. (2025). [*Personal light exposure dataset for Izmir, Türkiye*](https://doi.org/10.5281/zenodo.16568109){target="_blank" rel="noopener noreferrer"}. Reused under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/){target="_blank" rel="noopener noreferrer"}. The teaching download selects one participant's chest-light, sleep-diary, and wear-log files and retains the package metadata; the original license and README are included.
+- [MeLiDos IZTECH source package at the teaching revision](https://github.com/tscnlab/melidos-iztech-glc-dataset/tree/fdca8d6075f44177f09cbf11e5b2f6d7426d67f5){target="_blank" rel="noopener noreferrer"}: dataset, study, device, protocol, and data provenance.
+- Didikoglu, A., Akgun, S. G., Aydin, S. N., Kayar, Z., Zauner, J., & Spitschan, M. (2025). [*Personal light exposure dataset for Izmir, Türkiye*](https://doi.org/10.5281/zenodo.16568109){target="_blank" rel="noopener noreferrer"}. Reused under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/){target="_blank" rel="noopener noreferrer"}. The teaching download selects one participant's chest-light, sleep-diary, and wear-log files and retains the package metadata, citation record, licence, and README.
 - [Quarto Live](https://r-wasm.github.io/quarto-live/){target="_blank" rel="noopener noreferrer"} and [webR](https://docs.r-wasm.org/webr/latest/){target="_blank" rel="noopener noreferrer"}: the browser runtime used by this page.
 
-The browser engine is fixed at webR 0.6.0. R packages are downloaded from the configured repositories, so their available versions can change. Record the versions printed in Cell 1 and run `sessionInfo()` when saving an analysis. The repository's existing lockfile describes its earlier local course environment; it does not lock this browser session. For a research project, preserve a tested package environment along with the input files and script.
+The browser engine is fixed at webR 0.6.0. The live cells use a verified export because the browser package channel currently serves a `glcdp` version that predates GLC schema 3.2.0. The local companion uses `glcdp 1.2.0` with the complete package. Other R packages are downloaded from the configured repositories, so their available versions can change. Record the versions printed in Cell 1 and run `sessionInfo()` when saving an analysis. The repository's existing lockfile describes its earlier local course environment; it does not lock this browser session. For a research project, preserve a tested package environment along with the input files and script.
 
 </details>
 :::

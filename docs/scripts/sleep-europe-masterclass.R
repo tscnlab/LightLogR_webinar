@@ -1,6 +1,7 @@
 # Sleep Europe 2026: Masterclass personal light exposure. Live code in reading order.
-# Install LightLogR, dplyr, tidyr, ggplot2, glcdp and gt in a local R environment first.
-# Download melidos-iztech-teaching.zip into the working directory as well.
+# Install LightLogR, dplyr, tidyr, ggplot2 and gt in a local R environment first.
+# Download melidos-iztech-s011-browser.rds into the working directory as well.
+# The separate local companion opens the complete teaching ZIP with glcdp 1.2.0.
 # Verified versions and source details: outputs/masterclass/verification.txt.
 # Changing an upstream cell requires rerunning the later dependent cells.
 
@@ -9,13 +10,12 @@ library(LightLogR)
 library(dplyr)
 library(tidyr)
 library(ggplot2)
-library(glcdp)
 library(gt)
 
 R.version.string
 data.frame(
-  package = c("LightLogR", "glcdp", "dplyr", "tidyr", "ggplot2", "gt"),
-  version = sapply(c("LightLogR", "glcdp", "dplyr", "tidyr", "ggplot2", "gt"),
+  package = c("LightLogR", "dplyr", "tidyr", "ggplot2", "gt"),
+  version = sapply(c("LightLogR", "dplyr", "tidyr", "ggplot2", "gt"),
                    function(x) as.character(packageVersion(x)))
 )
 
@@ -105,41 +105,42 @@ daily |> gt() |> fmt_number(5:7)
 
 # mc-glc-open
 repository <- "tscnlab/melidos-iztech-glc-dataset"
-revision <- "abc456bdb418e6250b9c973813a190dc062c6e76"
+revision <- "fdca8d6075f44177f09cbf11e5b2f6d7426d67f5"
 
-archive <- "data/masterclass/melidos-iztech-teaching.zip"
-if (!file.exists(archive)) archive <- "melidos-iztech-teaching.zip"
-package_dir <- file.path(tempdir(), "masterclass-glc")
-unzip(archive, exdir = package_dir)
-package <- glc_open(package_dir)
-stopifnot(package$commit == revision)
-package
-package$commit
+snapshot_file <- "data/masterclass/melidos-iztech-s011-browser.rds"
+if (!file.exists(snapshot_file)) snapshot_file <- "melidos-iztech-s011-browser.rds"
+glc_snapshot <- readRDS(snapshot_file)
 
-glc_datasets(package) |>
-  select(dataset_id, timezone, file_group_count) |>
+stopifnot(
+  glc_snapshot$provenance$repository == repository,
+  glc_snapshot$provenance$revision == revision,
+  glc_snapshot$provenance$schema == "3.2.0"
+)
+glc_snapshot$provenance
+
+glc_snapshot$file_groups |>
+  distinct(dataset_id, timezone) |>
   head(5)
 
 # mc-glc-inspect
 dataset_id <- "MELIDOS_IZTECH_S011"
 stream_id <- "MELIDOS_IZTECH_S011:17"
 
-glc_files(package, dataset_id = dataset_id, file_group = stream_id) |>
+glc_snapshot$file_groups |>
+  as_tibble() |>
+  filter(dataset_id == .env$dataset_id, file_group_id == stream_id) |>
   select(file_group_id, device_location, timezone, data_state,
          temporal_value, temporal_unit) |>
   print(width = Inf)
 
-glc_variables(package, file_group = stream_id, primary = TRUE) |>
+glc_snapshot$variables |>
+  as_tibble() |>
+  filter(file_group_id == stream_id, primary) |>
   select(name, label, unit, term)
 
 # mc-glc-read
-light_collection <- glc_read(
-  package, dataset_id = dataset_id, file_group = stream_id,
-  variables = "MEDI"
-)
-glc_light <- glc_collect(light_collection) |>
-  ungroup() |>
-  transmute(Id = participant_Id, Datetime, MEDI) |>
+glc_light <- glc_snapshot$light |>
+  as_tibble() |>
   group_by(Id) |>
   arrange(Id, Datetime)
 
@@ -149,16 +150,13 @@ glc_light |> durations(MEDI, show.missing = TRUE)
 glc_light |> filter(!is.na(MEDI)) |> head(6)
 
 # mc-sleep-diary
-diary <- glc_read(
-  package, dataset_id = dataset_id,
-  file_group = "MELIDOS_IZTECH_S011:14",
-  variables = c("sleepprep", "wake")
-) |>
-  glc_collect() |>
-  ungroup() |>
-  transmute(Id = participant_Id,
-    sleepprep = as.POSIXct(sleepprep, tz = "Europe/Istanbul"),
-    wake = as.POSIXct(wake, tz = "Europe/Istanbul"),
+diary <- glc_snapshot$diary |>
+  as_tibble() |>
+  transmute(Id,
+    sleepprep = as.POSIXct(
+      sleepprep, format = "%Y-%m-%d %H:%M:%S", tz = "Europe/Istanbul"),
+    wake = as.POSIXct(
+      wake, format = "%Y-%m-%d %H:%M:%S", tz = "Europe/Istanbul"),
     Date = as.Date(wake, tz = "Europe/Istanbul")) |>
   arrange(Id, wake)
 
@@ -179,14 +177,14 @@ cycles <- diary |>
 cycles |> head(4)
 
 # mc-sleep-join
-wear <- glc_read(package, dataset_id = dataset_id,
-  file_group = "MELIDOS_IZTECH_S011:15",
-  variables = c("start", "end", "state")) |>
-  glc_collect() |>
-  ungroup() |>
-  transmute(Id = participant_Id,
-    start = as.POSIXct(start, tz = "Europe/Istanbul"),
-    end = as.POSIXct(end, tz = "Europe/Istanbul"), wear_state = state)
+wear <- glc_snapshot$wear |>
+  as_tibble() |>
+  transmute(Id,
+    start = as.POSIXct(
+      start, format = "%Y-%m-%d %H:%M:%S", tz = "Europe/Istanbul"),
+    end = as.POSIXct(
+      end, format = "%Y-%m-%d %H:%M:%S", tz = "Europe/Istanbul"),
+    wear_state = state)
 
 cycle_light <- glc_light |>
   group_by(Id) |>
