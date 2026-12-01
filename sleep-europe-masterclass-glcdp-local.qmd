@@ -1,0 +1,254 @@
+---
+title: "Local glcdp workflow for the Sleep Europe masterclass"
+description: "Open the pinned GLC 3.2.0 package locally and prepare its light, diary, and wear-log data."
+author: "Johannes Zauner"
+format:
+  html:
+    toc: true
+    code-fold: false
+engine: knitr
+execute:
+  echo: true
+  warning: false
+  message: false
+resources:
+  - data/masterclass/melidos-iztech-teaching.zip
+---
+
+## Why this local companion exists
+
+The interactive masterclass uses a verified browser snapshot because the current WebR package channel cannot yet open GLC schema 3.2.0. This page runs the package workflow locally with `glcdp` 1.2.0 and the complete selected teaching package. It was verified against [`glcdp` source revision `3f5e84d`](https://github.com/tscnlab/glc-dp-r/commit/3f5e84d979e4e6184014d30397bb03ea32dea499).
+
+The sleep-diary and wear-log event columns are string fields. Read them as supplied, then interpret their wall times explicitly in the time zone declared for each file group.
+
+## Software and package revision
+
+`glcdp` 1.2.0 has been submitted to CRAN but was not yet available there when this page was verified. Until the CRAN release is live, install the exact verified source revision:
+
+```{r}
+#| label: install-glcdp
+#| eval: false
+install.packages("remotes")
+remotes::install_github(
+  "tscnlab/glc-dp-r@3f5e84d979e4e6184014d30397bb03ea32dea499"
+)
+```
+
+```{r}
+#| label: local-setup
+validation_library <- Sys.getenv("MASTERCLASS_R_LIBRARY")
+if (nzchar(validation_library)) {
+  .libPaths(c(validation_library, .libPaths()))
+}
+
+library(glcdp)
+library(dplyr)
+
+stopifnot(packageVersion("glcdp") >= "1.2.0")
+packageVersion("glcdp")
+```
+
+```{r}
+#| label: open-pinned-package
+repository <- "tscnlab/melidos-iztech-glc-dataset"
+revision <- "fdca8d6075f44177f09cbf11e5b2f6d7426d67f5"
+dataset_id <- "MELIDOS_IZTECH_S011"
+
+archive <- "data/masterclass/melidos-iztech-teaching.zip"
+stopifnot(file.exists(archive))
+
+package_dir <- tempfile("masterclass-glc-")
+dir.create(package_dir)
+unzip(archive, exdir = package_dir)
+
+package <- glc_open(package_dir)
+stopifnot(
+  identical(package$commit, revision),
+  identical(package$schema_version, "3.2.0"),
+  isTRUE(package$verified)
+)
+
+package
+```
+
+## Inspect the selected file groups
+
+```{r}
+#| label: inspect-file-groups
+diary_group <- paste0(dataset_id, ":14")
+wear_group <- paste0(dataset_id, ":15")
+light_group <- paste0(dataset_id, ":17")
+selected_groups <- c(diary_group, wear_group, light_group)
+
+group_metadata <- glc_files(package, file_group = selected_groups) |>
+  select(
+    file_group_id, path, timezone, device_location, data_state,
+    temporal_value, temporal_unit, available
+  )
+
+stopifnot(
+  identical(sort(group_metadata$file_group_id), sort(selected_groups)),
+  all(group_metadata$available),
+  all(group_metadata$timezone == "Europe/Istanbul")
+)
+
+group_metadata
+```
+
+```{r}
+#| label: inspect-variable-contract
+glc_variables(package, file_group = selected_groups) |>
+  filter(name %in% c("MEDI", "sleepprep", "wake", "start", "end", "state")) |>
+  select(file_group_id, name, label, type, term, unit, primary)
+```
+
+The inventory shows that `MEDI` is numeric melanopic EDI in lux. The diary events remain custom strings, and the wear-log event times are also supplied as strings. Their file groups provide the time-zone context.
+
+## Read the light stream
+
+```{r}
+#| label: read-light
+light_timezone <- group_metadata$timezone[
+  group_metadata$file_group_id == light_group
+]
+stopifnot(length(light_timezone) == 1L)
+
+glc_light <- glc_read(
+  package,
+  dataset_id = dataset_id,
+  file_group = light_group,
+  variables = "MEDI"
+) |>
+  glc_collect() |>
+  ungroup() |>
+  transmute(
+    Id = participant_Id,
+    Datetime,
+    MEDI
+  ) |>
+  arrange(Id, Datetime)
+
+stopifnot(
+  nrow(glc_light) == 69120L,
+  sum(!is.na(glc_light$MEDI)) == 58830L,
+  inherits(glc_light$Datetime, "POSIXct"),
+  identical(attr(glc_light$Datetime, "tzone"), light_timezone),
+  all(as.numeric(diff(glc_light$Datetime), units = "secs") == 10)
+)
+
+glc_light |> filter(!is.na(MEDI)) |> head(6)
+```
+
+## Parse the custom diary strings
+
+```{r}
+#| label: read-diary
+diary_timezone <- group_metadata$timezone[
+  group_metadata$file_group_id == diary_group
+]
+stopifnot(length(diary_timezone) == 1L)
+
+diary_raw <- glc_read(
+  package,
+  dataset_id = dataset_id,
+  file_group = diary_group,
+  variables = c("sleepprep", "wake")
+) |>
+  glc_collect() |>
+  ungroup()
+
+stopifnot(
+  is.character(diary_raw$sleepprep),
+  is.character(diary_raw$wake)
+)
+
+diary <- diary_raw |>
+  transmute(
+    Id = participant_Id,
+    sleepprep = as.POSIXct(
+      sleepprep, format = "%Y-%m-%d %H:%M:%S", tz = diary_timezone
+    ),
+    wake = as.POSIXct(
+      wake, format = "%Y-%m-%d %H:%M:%S", tz = diary_timezone
+    ),
+    Date = as.Date(wake, tz = diary_timezone)
+  ) |>
+  arrange(Id, wake)
+
+stopifnot(
+  nrow(diary) == 8L,
+  !anyNA(diary$sleepprep),
+  !anyNA(diary$wake),
+  identical(attr(diary$sleepprep, "tzone"), diary_timezone),
+  identical(attr(diary$wake, "tzone"), diary_timezone)
+)
+
+diary |> head(4)
+```
+
+## Parse the custom wear-log strings
+
+```{r}
+#| label: read-wear-log
+wear_timezone <- group_metadata$timezone[
+  group_metadata$file_group_id == wear_group
+]
+stopifnot(length(wear_timezone) == 1L)
+
+wear_raw <- glc_read(
+  package,
+  dataset_id = dataset_id,
+  file_group = wear_group,
+  variables = c("start", "end", "state")
+) |>
+  glc_collect() |>
+  ungroup()
+
+stopifnot(
+  is.character(wear_raw$start),
+  is.character(wear_raw$end)
+)
+
+wear <- wear_raw |>
+  transmute(
+    Id = participant_Id,
+    start = as.POSIXct(
+      start, format = "%Y-%m-%d %H:%M:%S", tz = wear_timezone
+    ),
+    end = as.POSIXct(
+      end, format = "%Y-%m-%d %H:%M:%S", tz = wear_timezone
+    ),
+    wear_state = state
+  )
+
+stopifnot(
+  nrow(wear) == 9L,
+  !anyNA(wear$start),
+  !anyNA(wear$end),
+  all(wear$start < wear$end),
+  identical(attr(wear$start, "tzone"), wear_timezone),
+  identical(attr(wear$end, "tzone"), wear_timezone)
+)
+
+wear
+```
+
+## Handoff to the LightLogR analysis
+
+`glc_light`, `diary`, and `wear` now have the same object structure used by the interactive masterclass. Continue with the diary-event pivot, `sc2interval()`, `add_states()`, wear masking, and cycle-level metrics on the [interactive masterclass](sleep-europe-masterclass.qmd).
+
+```{r}
+#| label: local-handoff
+data.frame(
+  object = c("glc_light", "diary", "wear"),
+  rows = c(nrow(glc_light), nrow(diary), nrow(wear)),
+  timezone = c(light_timezone, diary_timezone, wear_timezone)
+)
+```
+
+## Reproducibility record
+
+```{r}
+#| label: local-session
+sessionInfo()
+```

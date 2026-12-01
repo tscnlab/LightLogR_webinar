@@ -20,8 +20,9 @@ dir.create("assets/masterclass", recursive = TRUE, showWarnings = FALSE)
 dir.create("outputs/masterclass", recursive = TRUE, showWarnings = FALSE)
 script <- c(
   "# Sleep Europe 2026: Masterclass personal light exposure. Live code in reading order.",
-  "# Install LightLogR, dplyr, tidyr, ggplot2, glcdp and gt in a local R environment first.",
-  "# Download melidos-iztech-teaching.zip into the working directory as well.",
+  "# Install LightLogR, dplyr, tidyr, ggplot2 and gt in a local R environment first.",
+  "# Download melidos-iztech-s011-browser.rds into the working directory as well.",
+  "# The separate local companion opens the complete teaching ZIP with glcdp 1.2.0.",
   "# Verified versions and source details: outputs/masterclass/verification.txt.",
   "# Changing an upstream cell requires rerunning the later dependent cells.",
   unlist(lapply(cells, function(cell) c("", paste("#", cell$label), cell$code))),
@@ -114,7 +115,23 @@ with(environment, {
             identical(daily$brightest_10h_offset, window_support$offset),
             identical(window_support$observed_minutes, c(540L, 600L)))
   write.csv(window_support, "outputs/masterclass/brightest-window-coverage.csv", row.names = FALSE)
-  stopifnot(identical(package$commit, revision), nrow(glc_light) == 69120L)
+  stopifnot(
+    identical(glc_snapshot$provenance$repository, repository),
+    identical(glc_snapshot$provenance$revision, revision),
+    identical(glc_snapshot$provenance$schema, "3.2.0"),
+    identical(glc_snapshot$provenance$registry_revision, "verified"),
+    identical(glc_snapshot$provenance$glcdp_version, "1.2.0"),
+    identical(glc_snapshot$provenance$glcdp_revision,
+              "3f5e84d979e4e6184014d30397bb03ea32dea499"),
+    identical(sort(glc_snapshot$file_groups$file_group_id),
+              sort(paste0("MELIDOS_IZTECH_S011:", c(14, 15, 17)))),
+    all(glc_snapshot$file_groups$timezone == "Europe/Istanbul"),
+    all(vapply(glc_snapshot$diary[c("sleepprep", "wake")], is.character,
+               logical(1))),
+    all(vapply(glc_snapshot$wear[c("start", "end")], is.character,
+               logical(1))),
+    nrow(glc_light) == 69120L
+  )
   stopifnot(sum(!is.na(glc_light$MEDI)) == 58830L,
             identical(names(glc_light), c("Id", "Datetime", "MEDI")),
             identical(unique(glc_light$Id), "IZTECH_S011"))
@@ -124,6 +141,10 @@ with(environment, {
             all(is.na(glc_light$MEDI) | (is.finite(glc_light$MEDI) & glc_light$MEDI >= 0)))
   stopifnot(nrow(diary) == 8L, nrow(cycles) == 14L, nrow(wear) == 9L,
             !anyNA(diary$sleepprep), !anyNA(diary$wake),
+            identical(attr(diary$sleepprep, "tzone"), "Europe/Istanbul"),
+            identical(attr(diary$wake, "tzone"), "Europe/Istanbul"),
+            identical(attr(wear$start, "tzone"), "Europe/Istanbul"),
+            identical(attr(wear$end, "tzone"), "Europe/Istanbul"),
             all(diff(as.Date(diary$wake, tz = "Europe/Istanbul")) == 1),
             identical(diary$Date, as.Date(diary$wake, tz = "Europe/Istanbul")),
             identical(cycles$Date, rep(head(diary$Date, -1), each = 2)),
@@ -181,6 +202,133 @@ with(environment, {
   write.csv(cycle_metrics,
             "assets/masterclass/example-sleep-metrics.csv", row.names = FALSE)
 })
+
+# Verify the complete GLC package independently of the WebR compatibility export.
+glcdp_source_revision <- "3f5e84d979e4e6184014d30397bb03ea32dea499"
+stopifnot(requireNamespace("glcdp", quietly = TRUE),
+          packageVersion("glcdp") >= "1.2.0",
+          !("datetime_variables" %in% names(formals(glcdp::glc_read))))
+archive <- "data/masterclass/melidos-iztech-teaching.zip"
+snapshot_file <- "data/masterclass/melidos-iztech-s011-browser.rds"
+local_package_dir <- tempfile("masterclass-glc-check-")
+dir.create(local_package_dir)
+unzip(archive, exdir = local_package_dir)
+local_glc_package <- glcdp::glc_open(local_package_dir)
+selected_groups <- paste0("MELIDOS_IZTECH_S011:", c(14, 15, 17))
+selected_paths <- c(
+  "data/files/longitudinal-reports/IZTECH_S011_sleepdiaries.csv",
+  "data/files/longitudinal-reports/IZTECH_S011_wearlog.csv",
+  "data/files/sensor/IZTECH_S011_light_chest.csv"
+)
+local_files <- glcdp::glc_files(local_glc_package, file_group = selected_groups)
+stopifnot(
+  identical(local_glc_package$commit, environment$revision),
+  identical(local_glc_package$schema_version, "3.2.0"),
+  isTRUE(local_glc_package$verified),
+  identical(sort(local_files$file_group_id), sort(selected_groups)),
+  identical(sort(local_files$path), sort(selected_paths)),
+  all(local_files$available),
+  all(local_files$timezone == "Europe/Istanbul")
+)
+
+local_light_raw <- glcdp::glc_read(
+  local_glc_package, dataset_id = environment$dataset_id,
+  file_group = selected_groups[3], variables = "MEDI"
+) |>
+  glcdp::glc_collect() |>
+  dplyr::ungroup()
+local_diary_raw <- glcdp::glc_read(
+  local_glc_package, dataset_id = environment$dataset_id,
+  file_group = selected_groups[1], variables = c("sleepprep", "wake")
+) |>
+  glcdp::glc_collect() |>
+  dplyr::ungroup()
+local_wear_raw <- glcdp::glc_read(
+  local_glc_package, dataset_id = environment$dataset_id,
+  file_group = selected_groups[2], variables = c("start", "end", "state")
+) |>
+  glcdp::glc_collect() |>
+  dplyr::ungroup()
+stopifnot(
+  all(vapply(local_diary_raw[c("sleepprep", "wake")], is.character, logical(1))),
+  all(vapply(local_wear_raw[c("start", "end")], is.character, logical(1)))
+)
+
+local_snapshot_light <- data.frame(
+  Id = as.character(local_light_raw$participant_Id),
+  Datetime = local_light_raw$Datetime,
+  MEDI = as.numeric(local_light_raw$MEDI)
+)
+local_snapshot_diary <- data.frame(
+  Id = as.character(local_diary_raw$participant_Id),
+  sleepprep = local_diary_raw$sleepprep,
+  wake = local_diary_raw$wake
+)
+local_snapshot_wear <- data.frame(
+  Id = as.character(local_wear_raw$participant_Id),
+  start = local_wear_raw$start,
+  end = local_wear_raw$end,
+  state = local_wear_raw$state
+)
+stopifnot(
+  identical(local_snapshot_light, environment$glc_snapshot$light),
+  identical(local_snapshot_diary, environment$glc_snapshot$diary),
+  identical(local_snapshot_wear, environment$glc_snapshot$wear)
+)
+
+diary_timezone <- local_files$timezone[local_files$file_group_id == selected_groups[1]]
+wear_timezone <- local_files$timezone[local_files$file_group_id == selected_groups[2]]
+local_diary <- local_diary_raw |>
+  dplyr::transmute(
+    Id = participant_Id,
+    sleepprep = as.POSIXct(
+      sleepprep, format = "%Y-%m-%d %H:%M:%S", tz = diary_timezone),
+    wake = as.POSIXct(
+      wake, format = "%Y-%m-%d %H:%M:%S", tz = diary_timezone),
+    Date = as.Date(wake, tz = diary_timezone)
+  ) |>
+  dplyr::arrange(Id, wake)
+local_wear <- local_wear_raw |>
+  dplyr::transmute(
+    Id = participant_Id,
+    start = as.POSIXct(
+      start, format = "%Y-%m-%d %H:%M:%S", tz = wear_timezone),
+    end = as.POSIXct(
+      end, format = "%Y-%m-%d %H:%M:%S", tz = wear_timezone),
+    wear_state = state
+  )
+stopifnot(
+  !anyNA(local_diary$sleepprep), !anyNA(local_diary$wake),
+  !anyNA(local_wear$start), !anyNA(local_wear$end),
+  identical(attr(local_diary$sleepprep, "tzone"), diary_timezone),
+  identical(attr(local_diary$wake, "tzone"), diary_timezone),
+  identical(attr(local_wear$start, "tzone"), wear_timezone),
+  identical(attr(local_wear$end, "tzone"), wear_timezone),
+  identical(local_diary, dplyr::ungroup(environment$diary)),
+  identical(local_wear, environment$wear)
+)
+
+expected_sha256 <- c(
+  "data/files/longitudinal-reports/IZTECH_S011_sleepdiaries.csv" =
+    "2d5aca5a11130629c6cdf12b7fc5024e5e7cf56fc9fadb8e395338d08b553a40",
+  "data/files/longitudinal-reports/IZTECH_S011_wearlog.csv" =
+    "bc0868f845bc7d953cfd38d4f79e8ccfdc4c59b57e2d62a6917bc9bd8bccd9b7",
+  "data/files/sensor/IZTECH_S011_light_chest.csv" =
+    "61f6bc2e10f516d6e22f8b21e77972a0aece2521dd7015bf718d99668060e4ef",
+  "LICENSE" =
+    "7e7170e3cebf88a9f60c7b8421418323c09304da1af4d5e90f4da1dc1c8a2661",
+  "README.md" =
+    "b09bdb4d6df67e3d4582248692973ff49f6a399d88c81ea89325e8d32e5fd38a",
+  "CITATION.cff" =
+    "bbe8a626befde51f9b357617ea3dd95eba62e5bd5588d527df57df97c150ca31"
+)
+actual_sha256 <- vapply(names(expected_sha256), function(path) {
+  digest::digest(file = file.path(local_package_dir, path),
+                 algo = "sha256", serialize = FALSE)
+}, character(1))
+stopifnot(identical(unname(actual_sha256), unname(expected_sha256)))
+archive_sha256 <- digest::digest(file = archive, algo = "sha256", serialize = FALSE)
+snapshot_sha256 <- digest::digest(file = snapshot_file, algo = "sha256", serialize = FALSE)
 
 # Exercise edited daily cells with a restored hour, changed parameters, and no valid light.
 daily_metric_code <- cells[[which(vapply(cells, `[[`, "", "label") == "mc-metrics")]]$code
@@ -240,12 +388,19 @@ log <- c(
   paste("Input MD5:", tools::md5sum(environment$filename)),
   paste("GLC repository:", environment$repository),
   paste("GLC commit:", environment$revision),
-  paste("GLC archive:", environment$archive),
-  paste("GLC archive MD5:", tools::md5sum(environment$archive)),
+  paste("GLC schema:", local_glc_package$schema_version),
+  paste("GLC archive:", archive),
+  paste("GLC archive SHA-256:", archive_sha256),
+  paste("GLC browser snapshot:", snapshot_file),
+  paste("GLC browser snapshot SHA-256:", snapshot_sha256),
+  paste("glcdp version:", as.character(packageVersion("glcdp"))),
+  paste("glcdp source revision:", glcdp_source_revision),
+  paste("glcdp library:", find.package("glcdp")),
   paste("GLC file:", "data/files/sensor/IZTECH_S011_light_chest.csv"),
   paste("GLC sleep diary:", "data/files/longitudinal-reports/IZTECH_S011_sleepdiaries.csv"),
   paste("GLC wear log:", "data/files/longitudinal-reports/IZTECH_S011_wearlog.csv"),
   "", unlist(Map(function(name, value) c(name, value, ""), names(transcripts), transcripts)),
+  "Browser snapshot matched the native glcdp 1.2.0 imports byte-for-byte before timestamp parsing.",
   "All analytical invariants, boundary joins, all-missing guards, and threshold-edit checks passed.", "", capture.output(sessionInfo())
 )
 writeLines(log, "outputs/masterclass/verification.txt")
