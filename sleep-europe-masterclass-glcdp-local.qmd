@@ -1,6 +1,6 @@
 ---
 title: "Local glcdp workflow for the Sleep Europe masterclass"
-description: "Open the pinned GLC 3.2.0 package locally and prepare its light, diary, and wear-log data."
+description: "Read a pinned GLC 4.0.0 teaching ZIP and use its declared event times to join light, diary and wear data."
 author: "Johannes Zauner"
 format:
   html:
@@ -9,52 +9,42 @@ format:
 engine: knitr
 execute:
   echo: true
-  warning: false
-  message: false
 resources:
   - data/masterclass/melidos-iztech-teaching.zip
 ---
 
 ## Why this local companion exists
 
-The interactive masterclass uses a verified browser snapshot because the current WebR package channel cannot yet open GLC schema 3.2.0. This page runs the package workflow locally with `glcdp` 1.2.0 and the complete selected teaching package. It was verified against [`glcdp` source revision `3f5e84d`](https://github.com/tscnlab/glc-dp-r/commit/3f5e84d979e4e6184014d30397bb03ea32dea499).
-
-The sleep-diary and wear-log event columns are string fields. Read them as supplied, then interpret their wall times explicitly in the time zone declared for each file group.
+Read the same [IZTECH teaching ZIP](data/masterclass/melidos-iztech-teaching.zip){download="melidos-iztech-teaching.zip"} used in the interactive masterclass. It contains S011's chest-light recording, sleep diary and wear log. The three files share a participant, but each row means something different: a light sample, a diary entry or a wear interval. The package metadata tell us how to join them.
 
 ## Software and package revision
 
-`glcdp` 1.2.0 has been submitted to CRAN but was not yet available there when this page was verified. Until the CRAN release is live, install the exact verified source revision:
+This workflow was tested with [glcdp 1.3.0](https://github.com/tscnlab/glc-dp-r/releases/tag/v1.3.0) from [CRAN](https://cran.r-project.org/package=glcdp). Install the packages once if needed. Save the ZIP next to this document or in `data/masterclass/` under your working directory. Opening the extracted directory does not require the live registry.
 
 ```{r}
 #| label: install-glcdp
 #| eval: false
-install.packages("remotes")
-remotes::install_github(
-  "tscnlab/glc-dp-r@3f5e84d979e4e6184014d30397bb03ea32dea499"
-)
+install.packages(c("glcdp", "dplyr"))
 ```
 
 ```{r}
 #| label: local-setup
-validation_library <- Sys.getenv("MASTERCLASS_R_LIBRARY")
-if (nzchar(validation_library)) {
-  .libPaths(c(validation_library, .libPaths()))
-}
-
+#| message: false
 library(glcdp)
 library(dplyr)
 
-stopifnot(packageVersion("glcdp") >= "1.2.0")
+stopifnot(packageVersion("glcdp") >= "1.3.0")
 packageVersion("glcdp")
 ```
 
 ```{r}
 #| label: open-pinned-package
 repository <- "tscnlab/melidos-iztech-glc-dataset"
-revision <- "fdca8d6075f44177f09cbf11e5b2f6d7426d67f5"
+revision <- "1ded4b274407dae9111f3103ae86797760bf7437"
 dataset_id <- "MELIDOS_IZTECH_S011"
 
 archive <- "data/masterclass/melidos-iztech-teaching.zip"
+if (!file.exists(archive)) archive <- basename(archive)
 stopifnot(file.exists(archive))
 
 package_dir <- tempfile("masterclass-glc-")
@@ -64,11 +54,13 @@ unzip(archive, exdir = package_dir)
 package <- glc_open(package_dir)
 stopifnot(
   identical(package$commit, revision),
-  identical(package$schema_version, "3.2.0"),
+  identical(package$repo, repository),
+  identical(package$schema_version, "4.0.0"),
   isTRUE(package$verified)
 )
 
-package
+data.frame(schema = package$schema_version, registry_verified = package$verified,
+           revision = package$commit)
 ```
 
 ## Inspect the selected file groups
@@ -92,19 +84,22 @@ stopifnot(
   all(group_metadata$timezone == "Europe/Istanbul")
 )
 
-group_metadata
+print(group_metadata, width = Inf)
 ```
 
 ```{r}
 #| label: inspect-variable-contract
 glc_variables(package, file_group = selected_groups) |>
   filter(name %in% c("MEDI", "sleepprep", "wake", "start", "end", "state")) |>
-  select(file_group_id, name, label, type, term, unit, primary)
+  select(file_group_id, name, type, format, timezone, term, unit) |>
+  print(width = Inf)
 ```
 
-The inventory shows that `MEDI` is numeric melanopic EDI in lux. The diary events remain custom strings, and the wear-log event times are also supplied as strings. Their file groups provide the time-zone context.
+The inventory identifies `MEDI` as melanopic EDI in lux. For the diary and wear log, look for `type = datetime`, the timestamp format, and the zone `Europe/Istanbul`. These declarations tell glcdp how to read each event.
 
 ## Read the light stream
+
+The ZIP contains only the three S011 files we selected. Each import skips the repeated subset notice and leaves other messages, warnings and errors visible.
 
 ```{r}
 #| label: read-light
@@ -119,6 +114,7 @@ glc_light <- glc_read(
   file_group = light_group,
   variables = "MEDI"
 ) |>
+  suppressMessages(classes = "glcdp_local_subset") |>
   glc_collect() |>
   ungroup() |>
   transmute(
@@ -139,7 +135,9 @@ stopifnot(
 glc_light |> filter(!is.na(MEDI)) |> head(6)
 ```
 
-## Parse the custom diary strings
+## Read the diary and label each awakening
+
+Select preparation for sleep (`sleepprep`) and final awakening (`wake`). Both arrive as `POSIXct`. Use the awakening's local date as the cycle label. Using the diary's default `Datetime` would select bedtime instead.
 
 ```{r}
 #| label: read-diary
@@ -148,35 +146,24 @@ diary_timezone <- group_metadata$timezone[
 ]
 stopifnot(length(diary_timezone) == 1L)
 
-diary_raw <- glc_read(
+diary <- glc_read(
   package,
   dataset_id = dataset_id,
   file_group = diary_group,
   variables = c("sleepprep", "wake")
 ) |>
+  suppressMessages(classes = "glcdp_local_subset") |>
   glc_collect() |>
-  ungroup()
-
-stopifnot(
-  is.character(diary_raw$sleepprep),
-  is.character(diary_raw$wake)
-)
-
-diary <- diary_raw |>
+  ungroup() |>
   transmute(
-    Id = participant_Id,
-    sleepprep = as.POSIXct(
-      sleepprep, format = "%Y-%m-%d %H:%M:%S", tz = diary_timezone
-    ),
-    wake = as.POSIXct(
-      wake, format = "%Y-%m-%d %H:%M:%S", tz = diary_timezone
-    ),
-    Date = as.Date(wake, tz = diary_timezone)
+    Id = participant_Id, sleepprep, wake,
+    Date = lubridate::as_date(wake)
   ) |>
   arrange(Id, wake)
 
 stopifnot(
   nrow(diary) == 8L,
+  inherits(diary$sleepprep, "POSIXct"), inherits(diary$wake, "POSIXct"),
   !anyNA(diary$sleepprep),
   !anyNA(diary$wake),
   identical(attr(diary$sleepprep, "tzone"), diary_timezone),
@@ -186,7 +173,9 @@ stopifnot(
 diary |> head(4)
 ```
 
-## Parse the custom wear-log strings
+## Read the wear intervals
+
+Each row covers the interval from `start` up to `end`. Keep both imported event times and the original state so that the analysis can distinguish reported non-wear from missing light.
 
 ```{r}
 #| label: read-wear-log
@@ -195,34 +184,20 @@ wear_timezone <- group_metadata$timezone[
 ]
 stopifnot(length(wear_timezone) == 1L)
 
-wear_raw <- glc_read(
+wear <- glc_read(
   package,
   dataset_id = dataset_id,
   file_group = wear_group,
   variables = c("start", "end", "state")
 ) |>
+  suppressMessages(classes = "glcdp_local_subset") |>
   glc_collect() |>
-  ungroup()
-
-stopifnot(
-  is.character(wear_raw$start),
-  is.character(wear_raw$end)
-)
-
-wear <- wear_raw |>
-  transmute(
-    Id = participant_Id,
-    start = as.POSIXct(
-      start, format = "%Y-%m-%d %H:%M:%S", tz = wear_timezone
-    ),
-    end = as.POSIXct(
-      end, format = "%Y-%m-%d %H:%M:%S", tz = wear_timezone
-    ),
-    wear_state = state
-  )
+  ungroup() |>
+  select(Id = participant_Id, start, end, wear_state = state)
 
 stopifnot(
   nrow(wear) == 9L,
+  inherits(wear$start, "POSIXct"), inherits(wear$end, "POSIXct"),
   !anyNA(wear$start),
   !anyNA(wear$end),
   all(wear$start < wear$end),

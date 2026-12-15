@@ -1,11 +1,5 @@
-                          repository                                 revision
-1 tscnlab/melidos-iztech-glc-dataset fdca8d6075f44177f09cbf11e5b2f6d7426d67f5
-  schema registry_revision          dataset_id
-1  3.2.0          verified MELIDOS_IZTECH_S011
-                                                    selected_file_groups
-1 MELIDOS_IZTECH_S011:14, MELIDOS_IZTECH_S011:15, MELIDOS_IZTECH_S011:17
-  glcdp_version                           glcdp_revision
-1         1.2.0 3f5e84d979e4e6184014d30397bb03ea32dea499
-           dataset_id        timezone
-1 MELIDOS_IZTECH_S011 Europe/Istanbul
-Elapsed seconds: 0.016
+<GLC data package>
+Source: extracted IZTECH teaching directory
+Schema: 4.0.0
+Registry revision: verified
+[1] "1ded4b274407dae9111f3103ae86797760bf7437"
