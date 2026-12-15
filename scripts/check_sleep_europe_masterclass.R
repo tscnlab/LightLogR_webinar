@@ -6,23 +6,27 @@ if (nzchar(validation_library)) .libPaths(c(validation_library, .libPaths()))
 Sys.setenv(R_USER_CACHE_DIR = file.path(tempdir(), "masterclass-cache"))
 
 source_file <- "sleep-europe-masterclass.qmd"
-lines <- readLines(source_file, warn = FALSE)
-starts <- grep("^```\\{webr\\}", lines)
-cells <- lapply(starts, function(start) {
-  end <- start + which(lines[(start + 1):length(lines)] == "```")[1]
-  body <- lines[(start + 1):(end - 1)]
-  label <- sub("^#\\| label: *", "", grep("^#\\| label:", body, value = TRUE))
-  list(label = label, code = body[!grepl("^#\\|", body)])
-})
+read_cells <- function(file, engine) {
+  lines <- readLines(file, warn = FALSE)
+  starts <- which(lines == paste0("```{", engine, "}"))
+  lapply(starts, function(start) {
+    end <- start + match("```", lines[(start + 1):length(lines)])
+    body <- lines[(start + 1):(end - 1)]
+    label <- sub("^#\\| label: *", "", grep("^#\\| label:", body, value = TRUE))
+    list(label = label, code = body[!grepl("^#\\|", body)],
+         run = !any(grepl("^#\\| eval: false$", body)))
+  })
+}
+cells <- read_cells(source_file, "webr")
 stopifnot(length(cells) == 15L, !anyDuplicated(vapply(cells, `[[`, "", "label")))
 
 dir.create("assets/masterclass", recursive = TRUE, showWarnings = FALSE)
 dir.create("outputs/masterclass", recursive = TRUE, showWarnings = FALSE)
 script <- c(
   "# Sleep Europe 2026: Masterclass personal light exposure. Live code in reading order.",
-  "# Install LightLogR, dplyr, tidyr, ggplot2 and gt in a local R environment first.",
-  "# Download melidos-iztech-s011-browser.rds into the working directory as well.",
-  "# The separate local companion opens the complete teaching ZIP with glcdp 1.2.0.",
+  "# Install LightLogR, dplyr, tidyr, ggplot2, gt and glcdp (>= 1.3.0) in local R.",
+  "# Save melidos-iztech-teaching.zip under data/masterclass/ in your working directory.",
+  "# Both the browser and the local companion open this same IZTECH schema 4.0.0 ZIP.",
   "# Verified versions and source details: outputs/masterclass/verification.txt.",
   "# Changing an upstream cell requires rerunning the later dependent cells.",
   unlist(lapply(cells, function(cell) c("", paste("#", cell$label), cell$code))),
@@ -55,7 +59,11 @@ for (cell in cells) {
         if (result$visible && inherits(result$value, "gt_tbl")) {
           html <- gt::as_raw_html(result$value)
           table_file <- if (cell$label == "mc-sleep-metrics") "example-sleep-metrics.html" else "example-daily.html"
-          writeLines(html, file.path("assets/masterclass", table_file))
+          target <- file.path("assets/masterclass", table_file)
+          # gt assigns a random wrapper id. Keep a correct saved table if only that id differs.
+          content <- function(x) sub('^<div id="[^"]+"', "<div", as.character(x))
+          if (!file.exists(target) || !identical(content(html),
+              content(paste(readLines(target, warn = FALSE), collapse = "\n")))) writeLines(html, target)
           cat("Formatted table rendered to", table_file, "\n")
         } else if (result$visible && inherits(result$value, "ggplot") && !is_plot) {
           ggplot2::ggplot_build(result$value)
@@ -116,20 +124,9 @@ with(environment, {
             identical(window_support$observed_minutes, c(540L, 600L)))
   write.csv(window_support, "outputs/masterclass/brightest-window-coverage.csv", row.names = FALSE)
   stopifnot(
-    identical(glc_snapshot$provenance$repository, repository),
-    identical(glc_snapshot$provenance$revision, revision),
-    identical(glc_snapshot$provenance$schema, "3.2.0"),
-    identical(glc_snapshot$provenance$registry_revision, "verified"),
-    identical(glc_snapshot$provenance$glcdp_version, "1.2.0"),
-    identical(glc_snapshot$provenance$glcdp_revision,
-              "3f5e84d979e4e6184014d30397bb03ea32dea499"),
-    identical(sort(glc_snapshot$file_groups$file_group_id),
-              sort(paste0("MELIDOS_IZTECH_S011:", c(14, 15, 17)))),
-    all(glc_snapshot$file_groups$timezone == "Europe/Istanbul"),
-    all(vapply(glc_snapshot$diary[c("sleepprep", "wake")], is.character,
-               logical(1))),
-    all(vapply(glc_snapshot$wear[c("start", "end")], is.character,
-               logical(1))),
+    package$repo == "tscnlab/melidos-iztech-glc-dataset",
+    package$commit == "1ded4b274407dae9111f3103ae86797760bf7437",
+    package$schema_version == "4.0.0", isTRUE(package$verified),
     nrow(glc_light) == 69120L
   )
   stopifnot(sum(!is.na(glc_light$MEDI)) == 58830L,
@@ -203,110 +200,110 @@ with(environment, {
             "assets/masterclass/example-sleep-metrics.csv", row.names = FALSE)
 })
 
-# Verify the complete GLC package independently of the WebR compatibility export.
-glcdp_source_revision <- "3f5e84d979e4e6184014d30397bb03ea32dea499"
-stopifnot(requireNamespace("glcdp", quietly = TRUE),
-          packageVersion("glcdp") >= "1.2.0",
-          !("datetime_variables" %in% names(formals(glcdp::glc_read))))
+# Inspect the actual ZIP used by the lesson. The old RDS is a fixed test
+# fixture only: neither the browser nor the downloadable lesson reads it.
+stopifnot(packageVersion("glcdp") >= "1.3.0")
 archive <- "data/masterclass/melidos-iztech-teaching.zip"
-snapshot_file <- "data/masterclass/melidos-iztech-s011-browser.rds"
-local_package_dir <- tempfile("masterclass-glc-check-")
-dir.create(local_package_dir)
-unzip(archive, exdir = local_package_dir)
-local_glc_package <- glcdp::glc_open(local_package_dir)
-selected_groups <- paste0("MELIDOS_IZTECH_S011:", c(14, 15, 17))
+local_package_dir <- environment$package_dir
+local_glc_package <- environment$package
+selected_groups <- paste0(environment$dataset_id, ":", c(14, 15, 17))
 selected_paths <- c(
   "data/files/longitudinal-reports/IZTECH_S011_sleepdiaries.csv",
   "data/files/longitudinal-reports/IZTECH_S011_wearlog.csv",
   "data/files/sensor/IZTECH_S011_light_chest.csv"
 )
-local_files <- glcdp::glc_files(local_glc_package, file_group = selected_groups)
+files <- glcdp::glc_files(local_glc_package, available = TRUE)
+event_names <- c("sleepprep", "wake", "start", "end")
+events <- glcdp::glc_variables(local_glc_package, file_group = selected_groups[1:2]) |>
+  dplyr::filter(name %in% event_names)
 stopifnot(
-  identical(local_glc_package$commit, environment$revision),
-  identical(local_glc_package$schema_version, "3.2.0"),
-  isTRUE(local_glc_package$verified),
-  identical(sort(local_files$file_group_id), sort(selected_groups)),
-  identical(sort(local_files$path), sort(selected_paths)),
-  all(local_files$available),
-  all(local_files$timezone == "Europe/Istanbul")
+  identical(sort(files$file_group_id), sort(selected_groups)),
+  identical(sort(files$path), sort(selected_paths)),
+  all(files$timezone == "Europe/Istanbul"),
+  identical(sort(events$name), sort(event_names)),
+  all(events$type == "datetime"), all(events$format == "YYYY-MM-DD HH:mm:ss"),
+  all(events$timezone == "Europe/Istanbul")
 )
 
-local_light_raw <- glcdp::glc_read(
-  local_glc_package, dataset_id = environment$dataset_id,
-  file_group = selected_groups[3], variables = "MEDI"
-) |>
-  glcdp::glc_collect() |>
-  dplyr::ungroup()
-local_diary_raw <- glcdp::glc_read(
-  local_glc_package, dataset_id = environment$dataset_id,
-  file_group = selected_groups[1], variables = c("sleepprep", "wake")
-) |>
-  glcdp::glc_collect() |>
-  dplyr::ungroup()
-local_wear_raw <- glcdp::glc_read(
-  local_glc_package, dataset_id = environment$dataset_id,
-  file_group = selected_groups[2], variables = c("start", "end", "state")
-) |>
-  glcdp::glc_collect() |>
-  dplyr::ungroup()
-stopifnot(
-  all(vapply(local_diary_raw[c("sleepprep", "wake")], is.character, logical(1))),
-  all(vapply(local_wear_raw[c("start", "end")], is.character, logical(1)))
-)
-
-local_snapshot_light <- data.frame(
-  Id = as.character(local_light_raw$participant_Id),
-  Datetime = local_light_raw$Datetime,
-  MEDI = as.numeric(local_light_raw$MEDI)
-)
-local_snapshot_diary <- data.frame(
-  Id = as.character(local_diary_raw$participant_Id),
-  sleepprep = local_diary_raw$sleepprep,
-  wake = local_diary_raw$wake
-)
-local_snapshot_wear <- data.frame(
-  Id = as.character(local_wear_raw$participant_Id),
-  start = local_wear_raw$start,
-  end = local_wear_raw$end,
-  state = local_wear_raw$state
-)
-stopifnot(
-  identical(local_snapshot_light, environment$glc_snapshot$light),
-  identical(local_snapshot_diary, environment$glc_snapshot$diary),
-  identical(local_snapshot_wear, environment$glc_snapshot$wear)
-)
-
-diary_timezone <- local_files$timezone[local_files$file_group_id == selected_groups[1]]
-wear_timezone <- local_files$timezone[local_files$file_group_id == selected_groups[2]]
-local_diary <- local_diary_raw |>
-  dplyr::transmute(
-    Id = participant_Id,
-    sleepprep = as.POSIXct(
-      sleepprep, format = "%Y-%m-%d %H:%M:%S", tz = diary_timezone),
-    wake = as.POSIXct(
-      wake, format = "%Y-%m-%d %H:%M:%S", tz = diary_timezone),
-    Date = as.Date(wake, tz = diary_timezone)
-  ) |>
+legacy_file <- "data/masterclass/melidos-iztech-s011-browser.rds"
+stopifnot(digest::digest(file = legacy_file, algo = "sha256", serialize = FALSE) ==
+  "cd00bb29983468627ce0d0369b8e3ff88b74a93dd4b031f612ab562c39103164")
+old <- readRDS(legacy_file)
+stopifnot(old$provenance$schema == "3.2.0",
+          old$provenance$revision == "fdca8d6075f44177f09cbf11e5b2f6d7426d67f5")
+old_time <- function(x) as.POSIXct(x, format = "%Y-%m-%d %H:%M:%S", tz = "Europe/Istanbul")
+old_diary <- old$diary |>
+  dplyr::mutate(dplyr::across(c(sleepprep, wake), old_time),
+                Date = as.Date(wake, tz = "Europe/Istanbul")) |>
   dplyr::arrange(Id, wake)
-local_wear <- local_wear_raw |>
-  dplyr::transmute(
-    Id = participant_Id,
-    start = as.POSIXct(
-      start, format = "%Y-%m-%d %H:%M:%S", tz = wear_timezone),
-    end = as.POSIXct(
-      end, format = "%Y-%m-%d %H:%M:%S", tz = wear_timezone),
-    wear_state = state
-  )
-stopifnot(
-  !anyNA(local_diary$sleepprep), !anyNA(local_diary$wake),
-  !anyNA(local_wear$start), !anyNA(local_wear$end),
-  identical(attr(local_diary$sleepprep, "tzone"), diary_timezone),
-  identical(attr(local_diary$wake, "tzone"), diary_timezone),
-  identical(attr(local_wear$start, "tzone"), wear_timezone),
-  identical(attr(local_wear$end, "tzone"), wear_timezone),
-  identical(local_diary, dplyr::ungroup(environment$diary)),
-  identical(local_wear, environment$wear)
-)
+old_wear <- old$wear |>
+  dplyr::mutate(dplyr::across(c(start, end), old_time)) |>
+  dplyr::rename(wear_state = state)
+stopifnot(identical(old$light, as.data.frame(dplyr::ungroup(environment$glc_light))),
+          identical(old_diary, as.data.frame(environment$diary)),
+          identical(old_wear, as.data.frame(environment$wear)),
+          all(vapply(c(environment$diary[c("sleepprep","wake")], environment$wear[c("start","end")]),
+                     inherits, logical(1), "POSIXct")))
+
+# Frozen results from the preceding published lesson, not regenerated by this script.
+prior <- read.csv("tests/fixtures/masterclass/schema3-cycle-metrics.csv")
+current <- as.data.frame(environment$cycle_metrics)
+stopifnot(identical(names(prior), names(current)), nrow(prior) == 7L)
+for (name in names(prior)) {
+  if (is.numeric(prior[[name]])) {
+    stopifnot(isTRUE(all.equal(prior[[name]], current[[name]], tolerance = 1e-12)))
+  } else stopifnot(identical(prior[[name]], as.character(current[[name]])))
+}
+
+# The separate native companion must hand off exactly the same three tables.
+companion_cells <- Filter(function(cell) cell$run,
+                          read_cells("sleep-europe-masterclass-glcdp-local.qmd", "r"))
+companion <- new.env(parent = globalenv())
+for (cell in companion_cells) {
+  invisible(capture.output(for (expr in parse(text = cell$code))
+    invisible(eval(expr, envir = companion))))
+}
+stopifnot(length(companion_cells) == 9L,
+          identical(companion$glc_light, dplyr::ungroup(environment$glc_light)),
+          identical(companion$diary, environment$diary),
+          identical(companion$wear, environment$wear))
+
+# Exercise the exact three import assignments with and without their notice filter.
+# Add unrelated conditions inside glc_read() to catch accidental blanket suppression.
+observe_import <- function(lines, fail = FALSE) {
+  probe <- new.env(parent = environment)
+  probe$glc_read <- function(...) {
+    message("QA import message")
+    warning("QA import warning")
+    if (fail) stop("QA import error")
+    glcdp::glc_read(...)
+  }
+  seen <- character()
+  value <- withCallingHandlers(eval(parse(text = lines)[[1]], probe),
+    message = function(m) {
+      seen <<- c(seen, if (inherits(m, "glcdp_local_subset")) "subset" else trimws(conditionMessage(m)))
+      invokeRestart("muffleMessage")
+    },
+    warning = function(w) {
+      seen <<- c(seen, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    })
+  list(value = value, seen = seen)
+}
+imports <- c("mc-glc-read", "mc-sleep-diary", "mc-sleep-join")
+for (label in imports) {
+  lines <- cells[[match(label, vapply(cells, `[[`, "", "label"))]]$code
+  filter_line <- trimws(lines) == 'suppressMessages(classes = "glcdp_local_subset") |>'
+  stopifnot(sum(filter_line) == 1L)
+  plain <- observe_import(lines[!filter_line])
+  filtered <- observe_import(lines)
+  stopifnot(identical(plain$value, filtered$value), "subset" %in% plain$seen,
+            !"subset" %in% filtered$seen,
+            identical(filtered$seen, plain$seen[plain$seen != "subset"]),
+            all(c("QA import message", "QA import warning") %in% filtered$seen),
+            identical(tryCatch(observe_import(lines, fail = TRUE), error = conditionMessage),
+                      "QA import error"))
+}
 
 expected_sha256 <- c(
   "data/files/longitudinal-reports/IZTECH_S011_sleepdiaries.csv" =
@@ -318,7 +315,7 @@ expected_sha256 <- c(
   "LICENSE" =
     "7e7170e3cebf88a9f60c7b8421418323c09304da1af4d5e90f4da1dc1c8a2661",
   "README.md" =
-    "b09bdb4d6df67e3d4582248692973ff49f6a399d88c81ea89325e8d32e5fd38a",
+    "4f49fa530d73667281359c19abcbfd54db307eab1ec7f006a757bd0d28852f4d",
   "CITATION.cff" =
     "bbe8a626befde51f9b357617ea3dd95eba62e5bd5588d527df57df97c150ca31"
 )
@@ -328,7 +325,6 @@ actual_sha256 <- vapply(names(expected_sha256), function(path) {
 }, character(1))
 stopifnot(identical(unname(actual_sha256), unname(expected_sha256)))
 archive_sha256 <- digest::digest(file = archive, algo = "sha256", serialize = FALSE)
-snapshot_sha256 <- digest::digest(file = snapshot_file, algo = "sha256", serialize = FALSE)
 
 # Exercise edited daily cells with a restored hour, changed parameters, and no valid light.
 daily_metric_code <- cells[[which(vapply(cells, `[[`, "", "label") == "mc-metrics")]]$code
@@ -378,30 +374,32 @@ stopifnot(all(as.numeric(test_environment$cycle_metrics$duration_above_100) >=
           identical(test_environment$cycle_metrics$mean_MEDI, environment$cycle_metrics$mean_MEDI),
           identical(test_environment$cycle_metrics$median_MEDI, environment$cycle_metrics$median_MEDI))
 
-writeLines(transcripts[["mc-glc-open"]], "assets/masterclass/example-glc-open.txt")
-writeLines(transcripts[["mc-glc-read"]], "assets/masterclass/example-glc-read.txt")
+open_preview <- sub("^Source: .*", "Source: extracted IZTECH teaching directory",
+                    transcripts[["mc-glc-open"]])
+writeLines(head(open_preview, -1), "assets/masterclass/example-glc-open.txt")
+writeLines(head(transcripts[["mc-glc-read"]], -1), "assets/masterclass/example-glc-read.txt")
 log <- c(
   "Command: Rscript --vanilla scripts/check_sleep_europe_masterclass.R",
   paste("Checked:", format(Sys.time(), tz = "UTC", usetz = TRUE)),
   paste("Source:", source_file),
   paste("Input:", environment$filename),
   paste("Input MD5:", tools::md5sum(environment$filename)),
-  paste("GLC repository:", environment$repository),
-  paste("GLC commit:", environment$revision),
+  paste("GLC repository:", local_glc_package$repo),
+  paste("GLC commit:", local_glc_package$commit),
   paste("GLC schema:", local_glc_package$schema_version),
   paste("GLC archive:", archive),
   paste("GLC archive SHA-256:", archive_sha256),
-  paste("GLC browser snapshot:", snapshot_file),
-  paste("GLC browser snapshot SHA-256:", snapshot_sha256),
   paste("glcdp version:", as.character(packageVersion("glcdp"))),
-  paste("glcdp source revision:", glcdp_source_revision),
+  "Reference glcdp 1.3.0 release: 5f8c9b4ee34b65cfc6a63f68ee6ff114390bbc9d",
   paste("glcdp library:", find.package("glcdp")),
   paste("GLC file:", "data/files/sensor/IZTECH_S011_light_chest.csv"),
   paste("GLC sleep diary:", "data/files/longitudinal-reports/IZTECH_S011_sleepdiaries.csv"),
   paste("GLC wear log:", "data/files/longitudinal-reports/IZTECH_S011_wearlog.csv"),
   "", unlist(Map(function(name, value) c(name, value, ""), names(transcripts), transcripts)),
-  "Browser snapshot matched the native glcdp 1.2.0 imports byte-for-byte before timestamp parsing.",
+  "Compared with the previous schema 3.2.0 lesson: identical light stream, eight diary rows and nine wear rows after its documented parsing. All columns of the seven-cycle reference table match.",
+  "All nine executable native companion cells passed; the three handoff tables match the live cells.",
+  "Cells 10, 11 and 13: filtered and unfiltered imports are identical. Only glcdp_local_subset was omitted; unrelated import messages, warnings and errors propagated.",
   "All analytical invariants, boundary joins, all-missing guards, and threshold-edit checks passed.", "", capture.output(sessionInfo())
 )
-writeLines(log, "outputs/masterclass/verification.txt")
+writeLines(trimws(log, which = "right"), "outputs/masterclass/verification.txt")
 message("All ", length(cells), " live cells and analytical invariants passed.")

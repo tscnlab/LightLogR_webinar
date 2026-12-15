@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="author" content="Johannes Zauner">
-<meta name="description" content="Open the pinned GLC 3.2.0 package locally and prepare its light, diary, and wear-log data.">
+<meta name="description" content="Read a pinned GLC 4.0.0 teaching ZIP and use its declared event times to join light, diary and wear data.">
 
 <title>Local glcdp workflow for the Sleep Europe masterclass – LightLogR Webinar</title>
 <style>
@@ -264,8 +264,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <li><a href="#software-and-package-revision" id="toc-software-and-package-revision" class="nav-link" data-scroll-target="#software-and-package-revision">Software and package revision</a></li>
   <li><a href="#inspect-the-selected-file-groups" id="toc-inspect-the-selected-file-groups" class="nav-link" data-scroll-target="#inspect-the-selected-file-groups">Inspect the selected file groups</a></li>
   <li><a href="#read-the-light-stream" id="toc-read-the-light-stream" class="nav-link" data-scroll-target="#read-the-light-stream">Read the light stream</a></li>
-  <li><a href="#parse-the-custom-diary-strings" id="toc-parse-the-custom-diary-strings" class="nav-link" data-scroll-target="#parse-the-custom-diary-strings">Parse the custom diary strings</a></li>
-  <li><a href="#parse-the-custom-wear-log-strings" id="toc-parse-the-custom-wear-log-strings" class="nav-link" data-scroll-target="#parse-the-custom-wear-log-strings">Parse the custom wear-log strings</a></li>
+  <li><a href="#read-the-diary-and-label-each-awakening" id="toc-read-the-diary-and-label-each-awakening" class="nav-link" data-scroll-target="#read-the-diary-and-label-each-awakening">Read the diary and label each awakening</a></li>
+  <li><a href="#read-the-wear-intervals" id="toc-read-the-wear-intervals" class="nav-link" data-scroll-target="#read-the-wear-intervals">Read the wear intervals</a></li>
   <li><a href="#handoff-to-the-lightlogr-analysis" id="toc-handoff-to-the-lightlogr-analysis" class="nav-link" data-scroll-target="#handoff-to-the-lightlogr-analysis">Handoff to the LightLogR analysis</a></li>
   <li><a href="#reproducibility-record" id="toc-reproducibility-record" class="nav-link" data-scroll-target="#reproducibility-record">Reproducibility record</a></li>
   </ul>
@@ -281,7 +281,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 <div>
   <div class="description">
-    Open the pinned GLC 3.2.0 package locally and prepare its light, diary, and wear-log data.
+    Read a pinned GLC 4.0.0 teaching ZIP and use its declared event times to join light, diary and wear data.
   </div>
 </div>
 
@@ -306,58 +306,50 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 <section id="why-this-local-companion-exists" class="level2">
 <h2 class="anchored" data-anchor-id="why-this-local-companion-exists">Why this local companion exists</h2>
-<p>The interactive masterclass uses a verified browser snapshot because the current WebR package channel cannot yet open GLC schema 3.2.0. This page runs the package workflow locally with <code>glcdp</code> 1.2.0 and the complete selected teaching package. It was verified against <a href="https://github.com/tscnlab/glc-dp-r/commit/3f5e84d979e4e6184014d30397bb03ea32dea499"><code>glcdp</code> source revision <code>3f5e84d</code></a>.</p>
-<p>The sleep-diary and wear-log event columns are string fields. Read them as supplied, then interpret their wall times explicitly in the time zone declared for each file group.</p>
+<p>Read the same <a href="data/masterclass/melidos-iztech-teaching.zip" download="melidos-iztech-teaching.zip">IZTECH teaching ZIP</a> used in the interactive masterclass. It contains S011’s chest-light recording, sleep diary and wear log. The three files share a participant, but each row means something different: a light sample, a diary entry or a wear interval. The package metadata tell us how to join them.</p>
 </section>
 <section id="software-and-package-revision" class="level2">
 <h2 class="anchored" data-anchor-id="software-and-package-revision">Software and package revision</h2>
-<p><code>glcdp</code> 1.2.0 has been submitted to CRAN but was not yet available there when this page was verified. Until the CRAN release is live, install the exact verified source revision:</p>
+<p>This workflow was tested with <a href="https://github.com/tscnlab/glc-dp-r/releases/tag/v1.3.0">glcdp 1.3.0</a> from <a href="https://cran.r-project.org/package=glcdp">CRAN</a>. Install the packages once if needed. Save the ZIP next to this document or in <code>data/masterclass/</code> under your working directory. Opening the extracted directory does not require the live registry.</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">install.packages</span>(<span class="st">"remotes"</span>)</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>remotes<span class="sc">::</span><span class="fu">install_github</span>(</span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>  <span class="st">"tscnlab/glc-dp-r@3f5e84d979e4e6184014d30397bb03ea32dea499"</span></span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">install.packages</span>(<span class="fu">c</span>(<span class="st">"glcdp"</span>, <span class="st">"dplyr"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>validation_library <span class="ot">&lt;-</span> <span class="fu">Sys.getenv</span>(<span class="st">"MASTERCLASS_R_LIBRARY"</span>)</span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">nzchar</span>(validation_library)) {</span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">.libPaths</span>(<span class="fu">c</span>(validation_library, <span class="fu">.libPaths</span>()))</span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(glcdp)</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(dplyr)</span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">packageVersion</span>(<span class="st">"glcdp"</span>) <span class="sc">&gt;=</span> <span class="st">"1.2.0"</span>)</span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="fu">packageVersion</span>(<span class="st">"glcdp"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(glcdp)</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(dplyr)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">packageVersion</span>(<span class="st">"glcdp"</span>) <span class="sc">&gt;=</span> <span class="st">"1.3.0"</span>)</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="fu">packageVersion</span>(<span class="st">"glcdp"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>[1] '1.2.0'</code></pre>
+<pre><code>[1] '1.3.0'</code></pre>
 </div>
 </div>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>repository <span class="ot">&lt;-</span> <span class="st">"tscnlab/melidos-iztech-glc-dataset"</span></span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>revision <span class="ot">&lt;-</span> <span class="st">"fdca8d6075f44177f09cbf11e5b2f6d7426d67f5"</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>revision <span class="ot">&lt;-</span> <span class="st">"1ded4b274407dae9111f3103ae86797760bf7437"</span></span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>dataset_id <span class="ot">&lt;-</span> <span class="st">"MELIDOS_IZTECH_S011"</span></span>
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>archive <span class="ot">&lt;-</span> <span class="st">"data/masterclass/melidos-iztech-teaching.zip"</span></span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">file.exists</span>(archive))</span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>package_dir <span class="ot">&lt;-</span> <span class="fu">tempfile</span>(<span class="st">"masterclass-glc-"</span>)</span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="fu">dir.create</span>(package_dir)</span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="fu">unzip</span>(archive, <span class="at">exdir =</span> package_dir)</span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>package <span class="ot">&lt;-</span> <span class="fu">glc_open</span>(package_dir)</span>
-<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(</span>
-<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">identical</span>(package<span class="sc">$</span>commit, revision),</span>
-<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">identical</span>(package<span class="sc">$</span>schema_version, <span class="st">"3.2.0"</span>),</span>
-<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">isTRUE</span>(package<span class="sc">$</span>verified)</span>
-<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>package</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">file.exists</span>(archive)) archive <span class="ot">&lt;-</span> <span class="fu">basename</span>(archive)</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">file.exists</span>(archive))</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>package_dir <span class="ot">&lt;-</span> <span class="fu">tempfile</span>(<span class="st">"masterclass-glc-"</span>)</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="fu">dir.create</span>(package_dir)</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="fu">unzip</span>(archive, <span class="at">exdir =</span> package_dir)</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>package <span class="ot">&lt;-</span> <span class="fu">glc_open</span>(package_dir)</span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(</span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">identical</span>(package<span class="sc">$</span>commit, revision),</span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">identical</span>(package<span class="sc">$</span>repo, repository),</span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">identical</span>(package<span class="sc">$</span>schema_version, <span class="st">"4.0.0"</span>),</span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">isTRUE</span>(package<span class="sc">$</span>verified)</span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a><span class="fu">data.frame</span>(<span class="at">schema =</span> package<span class="sc">$</span>schema_version, <span class="at">registry_verified =</span> package<span class="sc">$</span>verified,</span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a>           <span class="at">revision =</span> package<span class="sc">$</span>commit)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code>&lt;GLC data package&gt;
-Source: /private/var/folders/9p/326_k3kx43qbn_cyl1rqfhb00000gn/T/RtmpcSTsEY/masterclass-glc-b9235572deac
-Schema: 3.2.0
-Registry revision: verified</code></pre>
+<pre><code>  schema registry_verified                                 revision
+1  4.0.0              TRUE 1ded4b274407dae9111f3103ae86797760bf7437</code></pre>
 </div>
 </div>
 </section>
@@ -381,37 +373,56 @@ Registry revision: verified</code></pre>
 <span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">all</span>(group_metadata<span class="sc">$</span>timezone <span class="sc">==</span> <span class="st">"Europe/Istanbul"</span>)</span>
 <span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a>group_metadata</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(group_metadata, <span class="at">width =</span> <span class="cn">Inf</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 3 × 8
-  file_group_id         path  timezone device_location data_state temporal_value
-  &lt;chr&gt;                 &lt;chr&gt; &lt;chr&gt;    &lt;chr&gt;           &lt;chr&gt;               &lt;dbl&gt;
-1 MELIDOS_IZTECH_S011:… data… Europe/… &lt;NA&gt;            processed              NA
-2 MELIDOS_IZTECH_S011:… data… Europe/… &lt;NA&gt;            processed              NA
-3 MELIDOS_IZTECH_S011:… data… Europe/… chest           processed              10
-# ℹ 2 more variables: temporal_unit &lt;chr&gt;, available &lt;lgl&gt;</code></pre>
+  file_group_id         
+  &lt;chr&gt;                 
+1 MELIDOS_IZTECH_S011:14
+2 MELIDOS_IZTECH_S011:15
+3 MELIDOS_IZTECH_S011:17
+  path                                                         timezone       
+  &lt;chr&gt;                                                        &lt;chr&gt;          
+1 data/files/longitudinal-reports/IZTECH_S011_sleepdiaries.csv Europe/Istanbul
+2 data/files/longitudinal-reports/IZTECH_S011_wearlog.csv      Europe/Istanbul
+3 data/files/sensor/IZTECH_S011_light_chest.csv                Europe/Istanbul
+  device_location data_state temporal_value temporal_unit available
+  &lt;chr&gt;           &lt;chr&gt;               &lt;dbl&gt; &lt;chr&gt;         &lt;lgl&gt;    
+1 &lt;NA&gt;            processed              NA &lt;NA&gt;          TRUE     
+2 &lt;NA&gt;            processed              NA &lt;NA&gt;          TRUE     
+3 chest           processed              10 second        TRUE     </code></pre>
 </div>
 </div>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="fu">glc_variables</span>(package, <span class="at">file_group =</span> selected_groups) <span class="sc">|&gt;</span></span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(name <span class="sc">%in%</span> <span class="fu">c</span>(<span class="st">"MEDI"</span>, <span class="st">"sleepprep"</span>, <span class="st">"wake"</span>, <span class="st">"start"</span>, <span class="st">"end"</span>, <span class="st">"state"</span>)) <span class="sc">|&gt;</span></span>
-<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(file_group_id, name, label, type, term, unit, primary)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(file_group_id, name, type, format, timezone, term, unit) <span class="sc">|&gt;</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">print</span>(<span class="at">width =</span> <span class="cn">Inf</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 6 × 7
-  file_group_id          name      label               type  term  unit  primary
-  &lt;chr&gt;                  &lt;chr&gt;     &lt;chr&gt;               &lt;chr&gt; &lt;chr&gt; &lt;chr&gt; &lt;lgl&gt;  
-1 MELIDOS_IZTECH_S011:14 sleepprep Attempted sleep ti… stri… other &lt;NA&gt;  FALSE  
-2 MELIDOS_IZTECH_S011:14 wake      Final awakening ti… stri… other &lt;NA&gt;  FALSE  
-3 MELIDOS_IZTECH_S011:15 start     Start datetime of … stri… date… &lt;NA&gt;  FALSE  
-4 MELIDOS_IZTECH_S011:15 state     Wearlog state       stri… wear… &lt;NA&gt;  FALSE  
-5 MELIDOS_IZTECH_S011:15 end       End datetime of th… stri… date… &lt;NA&gt;  FALSE  
-6 MELIDOS_IZTECH_S011:17 MEDI      Melanopic equivale… nume… mela… lx    TRUE   </code></pre>
+  file_group_id          name      type     format              timezone       
+  &lt;chr&gt;                  &lt;chr&gt;     &lt;chr&gt;    &lt;chr&gt;               &lt;chr&gt;          
+1 MELIDOS_IZTECH_S011:14 sleepprep datetime YYYY-MM-DD HH:mm:ss Europe/Istanbul
+2 MELIDOS_IZTECH_S011:14 wake      datetime YYYY-MM-DD HH:mm:ss Europe/Istanbul
+3 MELIDOS_IZTECH_S011:15 start     datetime YYYY-MM-DD HH:mm:ss Europe/Istanbul
+4 MELIDOS_IZTECH_S011:15 state     string   &lt;NA&gt;                &lt;NA&gt;           
+5 MELIDOS_IZTECH_S011:15 end       datetime YYYY-MM-DD HH:mm:ss Europe/Istanbul
+6 MELIDOS_IZTECH_S011:17 MEDI      numeric  &lt;NA&gt;                &lt;NA&gt;           
+  term          unit 
+  &lt;chr&gt;         &lt;chr&gt;
+1 other         &lt;NA&gt; 
+2 other         &lt;NA&gt; 
+3 datetime      &lt;NA&gt; 
+4 wear_state    &lt;NA&gt; 
+5 datetime      &lt;NA&gt; 
+6 melanopic_edi lx   </code></pre>
 </div>
 </div>
-<p>The inventory shows that <code>MEDI</code> is numeric melanopic EDI in lux. The diary events remain custom strings, and the wear-log event times are also supplied as strings. Their file groups provide the time-zone context.</p>
+<p>The inventory identifies <code>MEDI</code> as melanopic EDI in lux. For the diary and wear log, look for <code>type = datetime</code>, the timestamp format, and the zone <code>Europe/Istanbul</code>. These declarations tell glcdp how to read each event.</p>
 </section>
 <section id="read-the-light-stream" class="level2">
 <h2 class="anchored" data-anchor-id="read-the-light-stream">Read the light stream</h2>
+<p>The ZIP contains only the three S011 files we selected. Each import skips the repeated subset notice and leaves other messages, warnings and errors visible.</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>light_timezone <span class="ot">&lt;-</span> group_metadata<span class="sc">$</span>timezone[</span>
 <span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>  group_metadata<span class="sc">$</span>file_group_id <span class="sc">==</span> light_group</span>
@@ -424,24 +435,25 @@ Registry revision: verified</code></pre>
 <span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">file_group =</span> light_group,</span>
 <span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">variables =</span> <span class="st">"MEDI"</span></span>
 <span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a>) <span class="sc">|&gt;</span></span>
-<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">glc_collect</span>() <span class="sc">|&gt;</span></span>
-<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ungroup</span>() <span class="sc">|&gt;</span></span>
-<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">transmute</span>(</span>
-<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a>    <span class="at">Id =</span> participant_Id,</span>
-<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a>    Datetime,</span>
-<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a>    MEDI</span>
-<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
-<span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(Id, Datetime)</span>
-<span id="cb10-20"><a href="#cb10-20" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb10-21"><a href="#cb10-21" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(</span>
-<span id="cb10-22"><a href="#cb10-22" aria-hidden="true" tabindex="-1"></a>  <span class="fu">nrow</span>(glc_light) <span class="sc">==</span> <span class="dv">69120</span>L,</span>
-<span id="cb10-23"><a href="#cb10-23" aria-hidden="true" tabindex="-1"></a>  <span class="fu">sum</span>(<span class="sc">!</span><span class="fu">is.na</span>(glc_light<span class="sc">$</span>MEDI)) <span class="sc">==</span> <span class="dv">58830</span>L,</span>
-<span id="cb10-24"><a href="#cb10-24" aria-hidden="true" tabindex="-1"></a>  <span class="fu">inherits</span>(glc_light<span class="sc">$</span>Datetime, <span class="st">"POSIXct"</span>),</span>
-<span id="cb10-25"><a href="#cb10-25" aria-hidden="true" tabindex="-1"></a>  <span class="fu">identical</span>(<span class="fu">attr</span>(glc_light<span class="sc">$</span>Datetime, <span class="st">"tzone"</span>), light_timezone),</span>
-<span id="cb10-26"><a href="#cb10-26" aria-hidden="true" tabindex="-1"></a>  <span class="fu">all</span>(<span class="fu">as.numeric</span>(<span class="fu">diff</span>(glc_light<span class="sc">$</span>Datetime), <span class="at">units =</span> <span class="st">"secs"</span>) <span class="sc">==</span> <span class="dv">10</span>)</span>
-<span id="cb10-27"><a href="#cb10-27" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb10-28"><a href="#cb10-28" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb10-29"><a href="#cb10-29" aria-hidden="true" tabindex="-1"></a>glc_light <span class="sc">|&gt;</span> <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">is.na</span>(MEDI)) <span class="sc">|&gt;</span> <span class="fu">head</span>(<span class="dv">6</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">suppressMessages</span>(<span class="at">classes =</span> <span class="st">"glcdp_local_subset"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">glc_collect</span>() <span class="sc">|&gt;</span></span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ungroup</span>() <span class="sc">|&gt;</span></span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">transmute</span>(</span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a>    <span class="at">Id =</span> participant_Id,</span>
+<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a>    Datetime,</span>
+<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a>    MEDI</span>
+<span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
+<span id="cb10-20"><a href="#cb10-20" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(Id, Datetime)</span>
+<span id="cb10-21"><a href="#cb10-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-22"><a href="#cb10-22" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(</span>
+<span id="cb10-23"><a href="#cb10-23" aria-hidden="true" tabindex="-1"></a>  <span class="fu">nrow</span>(glc_light) <span class="sc">==</span> <span class="dv">69120</span>L,</span>
+<span id="cb10-24"><a href="#cb10-24" aria-hidden="true" tabindex="-1"></a>  <span class="fu">sum</span>(<span class="sc">!</span><span class="fu">is.na</span>(glc_light<span class="sc">$</span>MEDI)) <span class="sc">==</span> <span class="dv">58830</span>L,</span>
+<span id="cb10-25"><a href="#cb10-25" aria-hidden="true" tabindex="-1"></a>  <span class="fu">inherits</span>(glc_light<span class="sc">$</span>Datetime, <span class="st">"POSIXct"</span>),</span>
+<span id="cb10-26"><a href="#cb10-26" aria-hidden="true" tabindex="-1"></a>  <span class="fu">identical</span>(<span class="fu">attr</span>(glc_light<span class="sc">$</span>Datetime, <span class="st">"tzone"</span>), light_timezone),</span>
+<span id="cb10-27"><a href="#cb10-27" aria-hidden="true" tabindex="-1"></a>  <span class="fu">all</span>(<span class="fu">as.numeric</span>(<span class="fu">diff</span>(glc_light<span class="sc">$</span>Datetime), <span class="at">units =</span> <span class="st">"secs"</span>) <span class="sc">==</span> <span class="dv">10</span>)</span>
+<span id="cb10-28"><a href="#cb10-28" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb10-29"><a href="#cb10-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-30"><a href="#cb10-30" aria-hidden="true" tabindex="-1"></a>glc_light <span class="sc">|&gt;</span> <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">is.na</span>(MEDI)) <span class="sc">|&gt;</span> <span class="fu">head</span>(<span class="dv">6</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 6 × 3
   Id          Datetime             MEDI
@@ -455,50 +467,40 @@ Registry revision: verified</code></pre>
 </div>
 </div>
 </section>
-<section id="parse-the-custom-diary-strings" class="level2">
-<h2 class="anchored" data-anchor-id="parse-the-custom-diary-strings">Parse the custom diary strings</h2>
+<section id="read-the-diary-and-label-each-awakening" class="level2">
+<h2 class="anchored" data-anchor-id="read-the-diary-and-label-each-awakening">Read the diary and label each awakening</h2>
+<p>Select preparation for sleep (<code>sleepprep</code>) and final awakening (<code>wake</code>). Both arrive as <code>POSIXct</code>. Use the awakening’s local date as the cycle label. Using the diary’s default <code>Datetime</code> would select bedtime instead.</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>diary_timezone <span class="ot">&lt;-</span> group_metadata<span class="sc">$</span>timezone[</span>
 <span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>  group_metadata<span class="sc">$</span>file_group_id <span class="sc">==</span> diary_group</span>
 <span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>]</span>
 <span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">length</span>(diary_timezone) <span class="sc">==</span> <span class="dv">1</span>L)</span>
 <span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>diary_raw <span class="ot">&lt;-</span> <span class="fu">glc_read</span>(</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>diary <span class="ot">&lt;-</span> <span class="fu">glc_read</span>(</span>
 <span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>  package,</span>
 <span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">dataset_id =</span> dataset_id,</span>
 <span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">file_group =</span> diary_group,</span>
 <span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">variables =</span> <span class="fu">c</span>(<span class="st">"sleepprep"</span>, <span class="st">"wake"</span>)</span>
 <span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>) <span class="sc">|&gt;</span></span>
-<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">glc_collect</span>() <span class="sc">|&gt;</span></span>
-<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ungroup</span>()</span>
-<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(</span>
-<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">is.character</span>(diary_raw<span class="sc">$</span>sleepprep),</span>
-<span id="cb12-17"><a href="#cb12-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">is.character</span>(diary_raw<span class="sc">$</span>wake)</span>
-<span id="cb12-18"><a href="#cb12-18" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb12-19"><a href="#cb12-19" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb12-20"><a href="#cb12-20" aria-hidden="true" tabindex="-1"></a>diary <span class="ot">&lt;-</span> diary_raw <span class="sc">|&gt;</span></span>
-<span id="cb12-21"><a href="#cb12-21" aria-hidden="true" tabindex="-1"></a>  <span class="fu">transmute</span>(</span>
-<span id="cb12-22"><a href="#cb12-22" aria-hidden="true" tabindex="-1"></a>    <span class="at">Id =</span> participant_Id,</span>
-<span id="cb12-23"><a href="#cb12-23" aria-hidden="true" tabindex="-1"></a>    <span class="at">sleepprep =</span> <span class="fu">as.POSIXct</span>(</span>
-<span id="cb12-24"><a href="#cb12-24" aria-hidden="true" tabindex="-1"></a>      sleepprep, <span class="at">format =</span> <span class="st">"%Y-%m-%d %H:%M:%S"</span>, <span class="at">tz =</span> diary_timezone</span>
-<span id="cb12-25"><a href="#cb12-25" aria-hidden="true" tabindex="-1"></a>    ),</span>
-<span id="cb12-26"><a href="#cb12-26" aria-hidden="true" tabindex="-1"></a>    <span class="at">wake =</span> <span class="fu">as.POSIXct</span>(</span>
-<span id="cb12-27"><a href="#cb12-27" aria-hidden="true" tabindex="-1"></a>      wake, <span class="at">format =</span> <span class="st">"%Y-%m-%d %H:%M:%S"</span>, <span class="at">tz =</span> diary_timezone</span>
-<span id="cb12-28"><a href="#cb12-28" aria-hidden="true" tabindex="-1"></a>    ),</span>
-<span id="cb12-29"><a href="#cb12-29" aria-hidden="true" tabindex="-1"></a>    <span class="at">Date =</span> <span class="fu">as.Date</span>(wake, <span class="at">tz =</span> diary_timezone)</span>
-<span id="cb12-30"><a href="#cb12-30" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
-<span id="cb12-31"><a href="#cb12-31" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(Id, wake)</span>
-<span id="cb12-32"><a href="#cb12-32" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb12-33"><a href="#cb12-33" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(</span>
-<span id="cb12-34"><a href="#cb12-34" aria-hidden="true" tabindex="-1"></a>  <span class="fu">nrow</span>(diary) <span class="sc">==</span> <span class="dv">8</span>L,</span>
-<span id="cb12-35"><a href="#cb12-35" aria-hidden="true" tabindex="-1"></a>  <span class="sc">!</span><span class="fu">anyNA</span>(diary<span class="sc">$</span>sleepprep),</span>
-<span id="cb12-36"><a href="#cb12-36" aria-hidden="true" tabindex="-1"></a>  <span class="sc">!</span><span class="fu">anyNA</span>(diary<span class="sc">$</span>wake),</span>
-<span id="cb12-37"><a href="#cb12-37" aria-hidden="true" tabindex="-1"></a>  <span class="fu">identical</span>(<span class="fu">attr</span>(diary<span class="sc">$</span>sleepprep, <span class="st">"tzone"</span>), diary_timezone),</span>
-<span id="cb12-38"><a href="#cb12-38" aria-hidden="true" tabindex="-1"></a>  <span class="fu">identical</span>(<span class="fu">attr</span>(diary<span class="sc">$</span>wake, <span class="st">"tzone"</span>), diary_timezone)</span>
-<span id="cb12-39"><a href="#cb12-39" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb12-40"><a href="#cb12-40" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb12-41"><a href="#cb12-41" aria-hidden="true" tabindex="-1"></a>diary <span class="sc">|&gt;</span> <span class="fu">head</span>(<span class="dv">4</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">suppressMessages</span>(<span class="at">classes =</span> <span class="st">"glcdp_local_subset"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">glc_collect</span>() <span class="sc">|&gt;</span></span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ungroup</span>() <span class="sc">|&gt;</span></span>
+<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">transmute</span>(</span>
+<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a>    <span class="at">Id =</span> participant_Id, sleepprep, wake,</span>
+<span id="cb12-17"><a href="#cb12-17" aria-hidden="true" tabindex="-1"></a>    <span class="at">Date =</span> lubridate<span class="sc">::</span><span class="fu">as_date</span>(wake)</span>
+<span id="cb12-18"><a href="#cb12-18" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
+<span id="cb12-19"><a href="#cb12-19" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(Id, wake)</span>
+<span id="cb12-20"><a href="#cb12-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-21"><a href="#cb12-21" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(</span>
+<span id="cb12-22"><a href="#cb12-22" aria-hidden="true" tabindex="-1"></a>  <span class="fu">nrow</span>(diary) <span class="sc">==</span> <span class="dv">8</span>L,</span>
+<span id="cb12-23"><a href="#cb12-23" aria-hidden="true" tabindex="-1"></a>  <span class="fu">inherits</span>(diary<span class="sc">$</span>sleepprep, <span class="st">"POSIXct"</span>), <span class="fu">inherits</span>(diary<span class="sc">$</span>wake, <span class="st">"POSIXct"</span>),</span>
+<span id="cb12-24"><a href="#cb12-24" aria-hidden="true" tabindex="-1"></a>  <span class="sc">!</span><span class="fu">anyNA</span>(diary<span class="sc">$</span>sleepprep),</span>
+<span id="cb12-25"><a href="#cb12-25" aria-hidden="true" tabindex="-1"></a>  <span class="sc">!</span><span class="fu">anyNA</span>(diary<span class="sc">$</span>wake),</span>
+<span id="cb12-26"><a href="#cb12-26" aria-hidden="true" tabindex="-1"></a>  <span class="fu">identical</span>(<span class="fu">attr</span>(diary<span class="sc">$</span>sleepprep, <span class="st">"tzone"</span>), diary_timezone),</span>
+<span id="cb12-27"><a href="#cb12-27" aria-hidden="true" tabindex="-1"></a>  <span class="fu">identical</span>(<span class="fu">attr</span>(diary<span class="sc">$</span>wake, <span class="st">"tzone"</span>), diary_timezone)</span>
+<span id="cb12-28"><a href="#cb12-28" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb12-29"><a href="#cb12-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-30"><a href="#cb12-30" aria-hidden="true" tabindex="-1"></a>diary <span class="sc">|&gt;</span> <span class="fu">head</span>(<span class="dv">4</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 4 × 4
   Id          sleepprep           wake                Date      
@@ -510,50 +512,37 @@ Registry revision: verified</code></pre>
 </div>
 </div>
 </section>
-<section id="parse-the-custom-wear-log-strings" class="level2">
-<h2 class="anchored" data-anchor-id="parse-the-custom-wear-log-strings">Parse the custom wear-log strings</h2>
+<section id="read-the-wear-intervals" class="level2">
+<h2 class="anchored" data-anchor-id="read-the-wear-intervals">Read the wear intervals</h2>
+<p>Each row covers the interval from <code>start</code> up to <code>end</code>. Keep both imported event times and the original state so that the analysis can distinguish reported non-wear from missing light.</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>wear_timezone <span class="ot">&lt;-</span> group_metadata<span class="sc">$</span>timezone[</span>
 <span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>  group_metadata<span class="sc">$</span>file_group_id <span class="sc">==</span> wear_group</span>
 <span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>]</span>
 <span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">length</span>(wear_timezone) <span class="sc">==</span> <span class="dv">1</span>L)</span>
 <span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>wear_raw <span class="ot">&lt;-</span> <span class="fu">glc_read</span>(</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>wear <span class="ot">&lt;-</span> <span class="fu">glc_read</span>(</span>
 <span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>  package,</span>
 <span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">dataset_id =</span> dataset_id,</span>
 <span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">file_group =</span> wear_group,</span>
 <span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">variables =</span> <span class="fu">c</span>(<span class="st">"start"</span>, <span class="st">"end"</span>, <span class="st">"state"</span>)</span>
 <span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a>) <span class="sc">|&gt;</span></span>
-<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">glc_collect</span>() <span class="sc">|&gt;</span></span>
-<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ungroup</span>()</span>
-<span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb14-15"><a href="#cb14-15" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(</span>
-<span id="cb14-16"><a href="#cb14-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">is.character</span>(wear_raw<span class="sc">$</span>start),</span>
-<span id="cb14-17"><a href="#cb14-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">is.character</span>(wear_raw<span class="sc">$</span>end)</span>
-<span id="cb14-18"><a href="#cb14-18" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb14-19"><a href="#cb14-19" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb14-20"><a href="#cb14-20" aria-hidden="true" tabindex="-1"></a>wear <span class="ot">&lt;-</span> wear_raw <span class="sc">|&gt;</span></span>
-<span id="cb14-21"><a href="#cb14-21" aria-hidden="true" tabindex="-1"></a>  <span class="fu">transmute</span>(</span>
-<span id="cb14-22"><a href="#cb14-22" aria-hidden="true" tabindex="-1"></a>    <span class="at">Id =</span> participant_Id,</span>
-<span id="cb14-23"><a href="#cb14-23" aria-hidden="true" tabindex="-1"></a>    <span class="at">start =</span> <span class="fu">as.POSIXct</span>(</span>
-<span id="cb14-24"><a href="#cb14-24" aria-hidden="true" tabindex="-1"></a>      start, <span class="at">format =</span> <span class="st">"%Y-%m-%d %H:%M:%S"</span>, <span class="at">tz =</span> wear_timezone</span>
-<span id="cb14-25"><a href="#cb14-25" aria-hidden="true" tabindex="-1"></a>    ),</span>
-<span id="cb14-26"><a href="#cb14-26" aria-hidden="true" tabindex="-1"></a>    <span class="at">end =</span> <span class="fu">as.POSIXct</span>(</span>
-<span id="cb14-27"><a href="#cb14-27" aria-hidden="true" tabindex="-1"></a>      end, <span class="at">format =</span> <span class="st">"%Y-%m-%d %H:%M:%S"</span>, <span class="at">tz =</span> wear_timezone</span>
-<span id="cb14-28"><a href="#cb14-28" aria-hidden="true" tabindex="-1"></a>    ),</span>
-<span id="cb14-29"><a href="#cb14-29" aria-hidden="true" tabindex="-1"></a>    <span class="at">wear_state =</span> state</span>
-<span id="cb14-30"><a href="#cb14-30" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb14-31"><a href="#cb14-31" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb14-32"><a href="#cb14-32" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(</span>
-<span id="cb14-33"><a href="#cb14-33" aria-hidden="true" tabindex="-1"></a>  <span class="fu">nrow</span>(wear) <span class="sc">==</span> <span class="dv">9</span>L,</span>
-<span id="cb14-34"><a href="#cb14-34" aria-hidden="true" tabindex="-1"></a>  <span class="sc">!</span><span class="fu">anyNA</span>(wear<span class="sc">$</span>start),</span>
-<span id="cb14-35"><a href="#cb14-35" aria-hidden="true" tabindex="-1"></a>  <span class="sc">!</span><span class="fu">anyNA</span>(wear<span class="sc">$</span>end),</span>
-<span id="cb14-36"><a href="#cb14-36" aria-hidden="true" tabindex="-1"></a>  <span class="fu">all</span>(wear<span class="sc">$</span>start <span class="sc">&lt;</span> wear<span class="sc">$</span>end),</span>
-<span id="cb14-37"><a href="#cb14-37" aria-hidden="true" tabindex="-1"></a>  <span class="fu">identical</span>(<span class="fu">attr</span>(wear<span class="sc">$</span>start, <span class="st">"tzone"</span>), wear_timezone),</span>
-<span id="cb14-38"><a href="#cb14-38" aria-hidden="true" tabindex="-1"></a>  <span class="fu">identical</span>(<span class="fu">attr</span>(wear<span class="sc">$</span>end, <span class="st">"tzone"</span>), wear_timezone)</span>
-<span id="cb14-39"><a href="#cb14-39" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb14-40"><a href="#cb14-40" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb14-41"><a href="#cb14-41" aria-hidden="true" tabindex="-1"></a>wear</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">suppressMessages</span>(<span class="at">classes =</span> <span class="st">"glcdp_local_subset"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">glc_collect</span>() <span class="sc">|&gt;</span></span>
+<span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ungroup</span>() <span class="sc">|&gt;</span></span>
+<span id="cb14-15"><a href="#cb14-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(<span class="at">Id =</span> participant_Id, start, end, <span class="at">wear_state =</span> state)</span>
+<span id="cb14-16"><a href="#cb14-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-17"><a href="#cb14-17" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(</span>
+<span id="cb14-18"><a href="#cb14-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">nrow</span>(wear) <span class="sc">==</span> <span class="dv">9</span>L,</span>
+<span id="cb14-19"><a href="#cb14-19" aria-hidden="true" tabindex="-1"></a>  <span class="fu">inherits</span>(wear<span class="sc">$</span>start, <span class="st">"POSIXct"</span>), <span class="fu">inherits</span>(wear<span class="sc">$</span>end, <span class="st">"POSIXct"</span>),</span>
+<span id="cb14-20"><a href="#cb14-20" aria-hidden="true" tabindex="-1"></a>  <span class="sc">!</span><span class="fu">anyNA</span>(wear<span class="sc">$</span>start),</span>
+<span id="cb14-21"><a href="#cb14-21" aria-hidden="true" tabindex="-1"></a>  <span class="sc">!</span><span class="fu">anyNA</span>(wear<span class="sc">$</span>end),</span>
+<span id="cb14-22"><a href="#cb14-22" aria-hidden="true" tabindex="-1"></a>  <span class="fu">all</span>(wear<span class="sc">$</span>start <span class="sc">&lt;</span> wear<span class="sc">$</span>end),</span>
+<span id="cb14-23"><a href="#cb14-23" aria-hidden="true" tabindex="-1"></a>  <span class="fu">identical</span>(<span class="fu">attr</span>(wear<span class="sc">$</span>start, <span class="st">"tzone"</span>), wear_timezone),</span>
+<span id="cb14-24"><a href="#cb14-24" aria-hidden="true" tabindex="-1"></a>  <span class="fu">identical</span>(<span class="fu">attr</span>(wear<span class="sc">$</span>end, <span class="st">"tzone"</span>), wear_timezone)</span>
+<span id="cb14-25"><a href="#cb14-25" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb14-26"><a href="#cb14-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-27"><a href="#cb14-27" aria-hidden="true" tabindex="-1"></a>wear</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 9 × 4
   Id          start               end                 wear_state
@@ -610,7 +599,7 @@ attached base packages:
 [1] stats     graphics  grDevices utils     datasets  methods   base     
 
 other attached packages:
-[1] dplyr_1.2.1 glcdp_1.2.0
+[1] dplyr_1.2.1 glcdp_1.3.0
 
 loaded via a namespace (and not attached):
  [1] crayon_1.5.3      vctrs_0.7.3       cli_3.6.6         knitr_1.51       
@@ -618,9 +607,9 @@ loaded via a namespace (and not attached):
  [9] jsonlite_2.0.0    bit_4.6.0         glue_1.8.1        htmltools_0.5.9  
 [13] hms_1.1.3         rmarkdown_2.31    evaluate_1.0.4    tibble_3.3.1     
 [17] tzdb_0.5.0        fastmap_1.2.0     yaml_2.3.12       lifecycle_1.0.5  
-[21] compiler_4.6.1    timechange_0.3.0  htmlwidgets_1.6.4 pkgconfig_2.0.3  
-[25] digest_0.6.39     R6_2.6.1          readr_2.2.0       tidyselect_1.2.1 
-[29] utf8_1.2.6        parallel_4.6.1    vroom_1.7.1       pillar_1.11.1    
+[21] compiler_4.6.1    htmlwidgets_1.6.4 timechange_0.3.0  pkgconfig_2.0.3  
+[25] digest_0.6.39     R6_2.6.1          readr_2.2.0       utf8_1.2.6       
+[29] tidyselect_1.2.1  parallel_4.6.1    vroom_1.7.1       pillar_1.11.1    
 [33] magrittr_2.0.5    bit64_4.8.2       tools_4.6.1       withr_3.0.2      
 [37] lubridate_1.9.4  </code></pre>
 </div>
